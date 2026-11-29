@@ -57,13 +57,13 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 
 - `ingest` 支持 `.txt` / `.md` / `.markdown` / `.pdf`（PDF 按页拆成独立 `Document`）。分块 token 数由 `document/chunker.py::_estimate_tokens` 启发式估算（中文 1.5 字符/token、其他 4 字符/token），不依赖 tokenizer 库。CJK 无空格文本的重叠区按字符回溯，勿改回 `text.split()`。
 - `build-graph` 对每个 chunk 并发调用 LLM 抽取实体/关系；单个 chunk 失败只跳过并记日志，不中断批次。`GraphBuilder` 用 `SequenceMatcher` 字符串相似度（阈值 0.85 硬编码）做实体去重：节点 key 为 `entity.name.lower().strip()`，引用不存在实体的关系会创建 `type="OTHER"` 占位节点。
-- `build-communities` 在多个 resolution `[0.5, 1.0, 2.0, 4.0][:max_levels]` 上分别独立运行 Leiden（或 Louvain），**每个 level 是独立划分，并非逐层细分的嵌套层级**。摘要失败会降级为占位摘要，不阻断流程。
+- `build-communities` 按 `graph.resolutions` 中的每个分辨率分别独立运行 Leiden（或 Louvain），`graph.max_community_levels` 截取前 N 层，**每个 level 是独立划分，并非逐层细分的嵌套层级**。摘要失败会降级为占位摘要，不阻断流程。
 
 ### 在线查询
 
 - `HybridRetriever` 是统一入口。路由**只使用启发式模式**（构造时写死 `use_llm=False`）；`QueryRouter` 的 LLM 模式存在但未被生产路径使用。关键词、阈值、惩罚系数在 `RouterConfig` 中配置。
 - LOCAL 路径并发执行 BM25 与 graph_local（`ThreadPoolExecutor(max_workers=2)`），可选加入 dense，然后 `fuse()` 融合。默认 RRF（`k=60`），因为 BM25 分数量级（几十）与图检索（0–1）不可直接比较；`max_score` 仅作备选。最终截断使用的是 `retrieval.dense.top_k`，而非 sparse 的 top_k。
-- GLOBAL 路径对 `retrieval.graph_global.community_level` 指定的社区层构建 BM25 索引，预筛 top-60（硬编码），Map 阶段并发让 LLM 评估相关性并抽取要点，保留 relevance > 0.2（硬编码）后取 top-k，最后 Reduce 一次生成完整答案。它**返回最终答案字符串而不是 chunks**。
+- GLOBAL 路径对 `retrieval.graph_global.community_level` 指定的社区层构建 BM25 索引，预筛 top-60（硬编码），Map 阶段并发让 LLM 评估相关性并抽取要点，保留 relevance > 0.2（硬编码）后取 top-k，最后 Reduce 一次生成完整答案。它**返回最终答案字符串而不是 chunks**。社区预筛与 BM25 检索共用 `retrieval/tokenization.py::tokenize`，中文查询勿改回 `.split()`。
 - `ExpertAgent` 对 GLOBAL 结果直接使用 `global_answer`，对 LOCAL 取前 5 个片段（每个截断 500 字符）拼入 Prompt。回答末尾的 `📎 检索方式: ... | 类型: ...` 来源标注是 `app.py` 解析 UI 元数据的隐式契约，修改格式需同步改 `app.py`。
 - `app.py` 每请求用 `agent.history` 快照替换全局历史，规避多用户并发串历史；不要移除该逻辑。
 
@@ -73,23 +73,25 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 - **`communities.json` 形状为 `list[level][community]`**；每个 community 含 `id/level/node_keys/title/summary/key_findings/importance_score`。`graph_global` 在 level 越界时回退到 0。
 - **LLM 调用统一走 `LLMClientProtocol`**（`@runtime_checkable` Protocol + `create_llm_client()` 工厂）。新增依赖 LLM 的组件时接受 `llm: LLMClientProtocol | None = None` 参数并在测试中注入 `tests/helpers.py::MockLLMClient`，不要 monkeypatch OpenAI SDK。
 - `batch_chat` / `batch_chat_json` 按 `llm.concurrency` 并发，**失败项在结果列表对应位置返回 `None` 而不抛异常**，调用方必须处理。`chat_json` 对截断/带 Markdown 围栏的 LLM 输出有恢复逻辑（`_parse_json_response`）。
-- `LLMClient.chat` 默认把响应缓存到 `data/processed/.llm_cache`，key 为 `SHA-256(model|system|user)`；`chat_stream` 不缓存也不重试。`ExpertAgent` 创建客户端时显式 `cache_dir=None`，避免缓存用户问答。
+- LLM 缓存是 opt-in：`create_llm_client` 默认无缓存；索引/eval 组合根显式传 `settings.paths.llm_cache_dir`，`ExpertAgent` 显式 `cache_dir=None`。缓存 key 为 `SHA-256(model|system|user)`，`chat_stream` 不缓存也不重试。
 - **Dense 检索默认关闭且不持久化**：`DenseRetriever.index()` 现场编码构建 FAISS 索引，`save/load` 存在但流水线和应用均未调用；只有显式 `index_from_files(..., use_dense=True)` 才启用。`faiss` / `sentence_transformers` 均为函数内延迟 import，未启用时不会加载。
-- 配置链路为 YAML → `Settings.from_yaml()` → `get_settings()`。`${ENV_VAR}` 仅在字符串值整体为占位符时替换（不支持行内插值），`.env` 在 `src.config` import 时由 `dotenv` 加载。**代码内默认值与 `configs/default.yaml` 并不一致**（如 `ChunkingConfig` 默认 1000/200，YAML 为 500/100）；运行时以 YAML 为准，直接实例化 config 类会得到代码默认值。
-- 产物路径优先走 `settings.paths.*`（`chunks_file` / `graph_file` / `communities_file` / `llm_cache_dir`）；例外是 `src/main.py::ingest` 的 `--output` 默认值为字面量 `data/processed/chunks.json`，若覆盖了 `paths.processed_data` 需显式传 `--output`。
+- 配置链路为 YAML → `Settings.from_yaml()` → `get_settings()`。`${ENV_VAR}` 仅在字符串值整体为占位符时替换（不支持行内插值），`.env` 在 `src.config` import 时由 `dotenv` 加载。代码内默认值必须与 `configs/default.yaml` 一致，`tests/unit/test_config.py::TestDefaultDrift` 会逐字段校验。
+- 产物路径统一走 `settings.paths.*`；`ingest` 的 `source`/`output` 缺省也解析自 `paths.raw_data`/`paths.chunks_file`。LLM 缓存路径由组合根显式传入 `paths.llm_cache_dir`。
 
 ## 测试
 
-- 全部为离线单元测试（9 个模块、75 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
+- 全部为离线单元测试（13 个模块、98 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
+- `tests/unit/test_architecture.py` 用 AST 校验模块无环、分层方向与组合根隔离；新增跨层 import 会使 CI 失败（见 ADR-0001/ADR-0006）。
 - pytest 配置在 `pyproject.toml`：`testpaths=["tests"]`、`asyncio_mode="auto"`、`tests/*` 豁免 `SIM117`。
-- 测试依赖通过构造函数注入：`MockLLMClient` 从预置的 `responses` / `json_responses` 队列按调用顺序返回；构造 `Settings` 时用 `validate=False` 以跳过 API key 校验。
+- 测试依赖通过构造函数注入：`MockLLMClient` 从预置的 `responses` / `json_responses` 队列按调用顺序返回；`ExpertAgent` 可注入 `retriever`；构造 `Settings` 时用 `validate=False` 以跳过 API key 校验。
 
 ## 评测
 
-`eval/run_eval.py` 直接实例化 BM25、GraphLocal、GraphGlobal 三路检索器（不经过 `HybridRetriever` / Agent），使用 `eval/questions.json` 的 10 道标注题，指标为 Keyword Coverage 与 LLM-as-Judge，结果写到 `eval/results/detailed.json`。脚本中的 `data/processed/chunks.json`、`data/graphs/*.json`、`top_k=5` 均为硬编码，且需要真实 API key。`src/evaluation/` 是空的占位包，实际评测入口在顶层 `eval/`。
+`eval/run_eval.py` 直接实例化 BM25、GraphLocal、GraphGlobal 三路检索器（不经过 `HybridRetriever` / Agent），使用 `settings.paths.eval_data / "questions.json"` 的 10 道标注题，指标为 Keyword Coverage 与 LLM-as-Judge，结果写到 `settings.paths.eval_data / "results/detailed.json"`（默认 `eval/`）。产物路径与 LLM 缓存来自 `settings.paths.*`，`top_k=5` 仍为脚本内硬编码，且需要真实 API key。`src/evaluation/` 已删除，评测入口只在顶层 `eval/`。
 
 ## 已知边界
 
 - 不支持增量更新：每次索引需重建产物；实体去重仅基于字符串相似度，语义别名无法合并。
 - GLOBAL 路径的 BM25 预筛（top-60）和相关性阈值（0.2）为经验值，可能漏召回。
+- 待决策项：`QueryRouter` 的 LLM 路由模式与 `DenseRetriever.save/load` 无调用方；`app.py` 仍以全局 Agent + 每请求 history 快照处理并发。详见 `docs/governance/TASKS.md`。
 - 更详细的设计取舍与 P0/P1/P2 演进记录见 `docs/technical-report.md`（本地未跟踪文件）。

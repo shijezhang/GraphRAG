@@ -67,4 +67,11 @@ Foundation: src.config   src.utils
 | B4 | 共享 CJK tokenizer，修复 GLOBAL 中文预筛 | 88 passed；ruff clean | `e195be5` |
 | B5 | 删除死代码与无用依赖 | 88 passed；ruff clean | `2a06dbf` |
 | B6 | AST 架构防回归测试（无环/分层/组合根隔离） | 91 passed；ruff clean | `9150572` |
-| B7 | Agent 轮次记账归一 + 可注入检索器 | 98 passed；ruff clean | 待提交 |
+| B7 | Agent 轮次记账归一 + 可注入检索器 | 98 passed；ruff clean | `770a681` |
+| B8 | README/CLAUDE.md 同步 + 真实产物兼容性冒烟 | 98 passed；ruff clean；smoke OK | 待提交 |
+
+## 验证证据
+
+- `pytest tests/ -q`：98 passed。
+- `ruff check .` 与 `ruff format --check .`：通过。
+- 真实产物冒烟（复制主仓库 `data/` 到 worktree，只读）：33 chunks 且索引连续唯一；图谱 701 节点 / 642 边；社区 3 层（134/141/145）；本地查询返回 10 个 chunk，来源包含 `bm25` 与 `graph_local`。

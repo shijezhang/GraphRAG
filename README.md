@@ -40,9 +40,9 @@ CommunitySummarizer                        LLM 并发生成摘要
 SparseRetriever                            BM25，CJK 字符级分词
   → BM25 倒排索引 (内存)
 
-DenseRetriever (可选)
+DenseRetriever (可选，未接入 build_pipeline)
   BAAI/bge-m3 (sentence-transformers) + FAISS IndexFlatIP
-  → dense.index
+  → 进程内 FAISS 索引，默认关闭
 ```
 
 ### 在线检索阶段
@@ -148,7 +148,7 @@ graphrag chat
 # 查看当前配置
 graphrag info
 
-# 分步执行索引流程
+# 分步执行索引流程（ingest 省略路径时使用 paths.raw_data）
 graphrag ingest data/raw/
 graphrag build-graph
 graphrag build-communities
@@ -174,6 +174,7 @@ graphrag build-communities
 | `chunking.chunk_size` | `500` | 每块最大 token 数 |
 | `chunking.chunk_overlap` | `100` | 块间重叠 token 数 |
 | `graph.community_algorithm` | `leiden` | 可选 `louvain` |
+| `graph.resolutions` | `[0.5, 1.0, 2.0, 4.0]` | 每层社区划分的分辨率；受 `max_community_levels` 截断 |
 | `graph.max_community_levels` | `3` | 层级社区最大层数 |
 | `retrieval.fusion.strategy` | `rrf` | 融合策略：`rrf` 或 `max_score` |
 | `retrieval.fusion.rrf_k` | `60` | RRF 常数，越大越不敏感于排名 |
@@ -219,7 +220,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 11 个测试模块，75 个测试用例
+│   ├── unit/                  # 13 个测试模块，98 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）
