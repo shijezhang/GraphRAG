@@ -12,6 +12,13 @@ from src.document.loader import Document
 
 @dataclass
 class Chunk:
+    """A text chunk.
+
+    ``chunk_index`` is the chunk's position in the corpus-wide chunks list,
+    not its position within a single source document. It is the identity used
+    by score fusion and by graph ``source_chunks`` references.
+    """
+
     content: str
     metadata: dict = field(default_factory=dict)
     chunk_index: int = 0
@@ -24,21 +31,34 @@ class Chunk:
     def token_count(self) -> int:
         return self.metadata.get("token_count", 0)
 
+    def to_dict(self) -> dict:
+        return {"content": self.content, "metadata": self.metadata, "chunk_index": self.chunk_index}
+
+    @classmethod
+    def from_dict(cls, data: dict, index: int) -> Chunk:
+        """Build a chunk from its JSON representation.
+
+        ``index`` (the position in the loaded list) is authoritative. Any
+        stored ``chunk_index`` is ignored so artifacts written before the
+        corpus-global index fix are normalized on read.
+        """
+        return cls(content=data["content"], metadata=data.get("metadata", {}), chunk_index=index)
+
     @staticmethod
     def load_from_json(path: str | Path) -> list[Chunk]:
-        """Load chunks from JSON file.
-
-        Args:
-            path: Path to chunks JSON file
-
-        Returns:
-            List of Chunk objects
-        """
+        """Load chunks from JSON, assigning corpus-global indices by file order."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return [
-            Chunk(content=c["content"], metadata=c.get("metadata", {}), chunk_index=c.get("chunk_index", i))
-            for i, c in enumerate(data)
-        ]
+        return [Chunk.from_dict(item, i) for i, item in enumerate(data)]
+
+    @staticmethod
+    def save_to_json(chunks: list[Chunk], path: str | Path) -> None:
+        """Write chunks to JSON using the canonical chunk schema."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps([c.to_dict() for c in chunks], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
 
 
 class RecursiveChunker:
@@ -51,8 +71,11 @@ class RecursiveChunker:
     def chunk_documents(self, documents: list[Document]) -> list[Chunk]:
         chunks = []
         for doc in documents:
-            doc_chunks = self._split_document(doc)
-            chunks.extend(doc_chunks)
+            chunks.extend(self._split_document(doc))
+        # chunk_index is corpus-global: fusion and graph source_chunks treat it
+        # as an index into the full chunks list, not a per-document position.
+        for index, chunk in enumerate(chunks):
+            chunk.chunk_index = index
         return chunks
 
     def _split_document(self, doc: Document) -> list[Chunk]:
@@ -67,7 +90,7 @@ class RecursiveChunker:
         for i, content in enumerate(merged):
             chunk = Chunk(
                 content=content,
-                metadata={**doc.metadata, "chunk_index": i, "token_count": _estimate_tokens(content)},
+                metadata={**doc.metadata, "token_count": _estimate_tokens(content)},
                 chunk_index=i,
             )
             chunks.append(chunk)

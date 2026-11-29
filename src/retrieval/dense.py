@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 
@@ -71,18 +70,11 @@ class DenseRetriever:
         path.mkdir(parents=True, exist_ok=True)
         if self._index:
             faiss.write_index(self._index, str(path / "dense.index"))
-        chunks_data = [
-            {"content": c.content, "metadata": c.metadata, "chunk_index": c.chunk_index} for c in self._chunks
-        ]
-        (path / "dense_chunks.json").write_text(json.dumps(chunks_data, ensure_ascii=False), encoding="utf-8")
+        Chunk.save_to_json(self._chunks, path / "dense_chunks.json")
 
     def load(self, path: str | Path) -> None:
         import faiss
 
         path = Path(path)
         self._index = faiss.read_index(str(path / "dense.index"))
-        chunks_data = json.loads((path / "dense_chunks.json").read_text(encoding="utf-8"))
-        self._chunks = [
-            Chunk(content=c["content"], metadata=c.get("metadata", {}), chunk_index=c.get("chunk_index", i))
-            for i, c in enumerate(chunks_data)
-        ]
+        self._chunks = Chunk.load_from_json(path / "dense_chunks.json")

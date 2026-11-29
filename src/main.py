@@ -10,7 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from src.config import get_settings
-from src.document.chunker import RecursiveChunker
+from src.document.chunker import Chunk, RecursiveChunker
 from src.document.loader import load_documents
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ console = Console()
 def ingest(
     source: str = typer.Argument(..., help="文档路径（文件或目录）"),
     config: str = typer.Option("configs/default.yaml", help="配置文件路径"),
-    output: str = typer.Option("data/processed/chunks.json", help="输出路径"),
+    output: str = typer.Option("", help="输出路径（默认读取配置）"),
 ):
     """加载文档并分块，输出 chunks 到 JSON 文件"""
     settings = get_settings(config)
@@ -37,11 +37,8 @@ def ingest(
     chunks = chunker.chunk_documents(documents)
     console.print(f"  Generated {len(chunks)} chunk(s)")
 
-    output_path = Path(output)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    chunk_data = [{"content": c.content, "metadata": c.metadata, "chunk_index": c.chunk_index} for c in chunks]
-    output_path.write_text(json.dumps(chunk_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_path = Path(output or str(settings.paths.chunks_file))
+    Chunk.save_to_json(chunks, output_path)
     console.print(f"[green]Saved to {output_path}[/green]")
 
     table = Table(title="Chunk Statistics")

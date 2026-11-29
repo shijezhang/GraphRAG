@@ -11,7 +11,7 @@
 
 | ID | 任务 | 优先级 | 验收标准 | 状态 |
 |---|---|---|---|---|
-| T1 | 统一 chunk 身份与序列化 | P0 | 多文档 chunk_index 全局唯一；JSON 读写只有一个实现；新增回归测试 | 待办 |
+| T1 | 统一 chunk 身份与序列化 | P0 | 多文档 chunk_index 全局唯一；JSON 读写只有一个实现；新增回归测试 | 已完成 |
 | T2 | 统一 community 序列化与产物路径 | P0 | save/load 只有一个实现；所有组件使用 `settings.paths.*`；测试覆盖往返 | 待办 |
 | T3 | 配置单一事实来源 | P0 | 代码默认值与 YAML 对齐；删除无人读取的字段；漂移测试守护 | 待办 |
 | T4 | 共享 CJK tokenizer | P0 | BM25 与 GLOBAL 预筛使用同一 tokenizer；中文预筛有测试 | 待办 |
