@@ -79,7 +79,7 @@ Foundation: src.config   src.utils
 | B13 | D1+D4：GLOBAL 预筛/阈值配置化 + 每层独立索引 | 123 passed；ruff clean | `838280e` |
 | B14 | D2：LLM 路由模式配置接线 | 127 passed；ruff clean | `b117c90` |
 | B15 | D3：Dense 索引持久化 + build-dense/--with-dense | 132 passed；ruff clean | `015d03f` |
-| B16 | D5：Gradio 按会话隔离历史 + Agent 外部 history | 136 passed；ruff clean；app.py 语法校验 | 待提交 |
+| B16 | D5：Gradio 按会话隔离历史 + Agent 外部 history | 136 passed；ruff clean；smoke OK | `7615d0d` |
 
 ## 验证证据
 
