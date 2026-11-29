@@ -1,10 +1,17 @@
-"""Unit tests for the canonical community hierarchy schema."""
+"""Unit tests for the canonical community schema and detector config."""
 
 from __future__ import annotations
 
 import json
 
-from src.graph.community import Community, load_community_hierarchy, save_community_hierarchy
+import networkx as nx
+
+from src.graph.community import (
+    Community,
+    CommunityDetector,
+    load_community_hierarchy,
+    save_community_hierarchy,
+)
 
 
 class TestCommunitySerialization:
@@ -43,3 +50,18 @@ class TestCommunitySerialization:
         path = tmp_path / "nested" / "communities.json"
         save_community_hierarchy([], path)
         assert json.loads(path.read_text(encoding="utf-8")) == []
+
+
+class TestCommunityDetectorConfig:
+    def test_hierarchy_follows_configured_resolutions(self):
+        graph = nx.Graph()
+        graph.add_edges_from([(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])
+
+        detector = CommunityDetector(max_levels=2, resolutions=[0.5, 1.0, 2.0])
+        hierarchy = detector.detect(graph)
+
+        assert len(hierarchy) == 2
+        assert [level[0].level for level in hierarchy] == [0, 1]
+
+    def test_empty_graph_returns_no_levels(self):
+        assert CommunityDetector().detect(nx.Graph()) == []

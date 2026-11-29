@@ -21,15 +21,16 @@ console = Console()
 
 @app.command()
 def ingest(
-    source: str = typer.Argument(..., help="文档路径（文件或目录）"),
+    source: str = typer.Argument("", help="文档路径（文件或目录，默认读取配置 paths.raw_data）"),
     config: str = typer.Option("configs/default.yaml", help="配置文件路径"),
     output: str = typer.Option("", help="输出路径（默认读取配置）"),
 ):
     """加载文档并分块，输出 chunks 到 JSON 文件"""
     settings = get_settings(config)
+    source_path = source or str(settings.paths.raw_data)
 
-    console.print(f"[bold]Loading documents from:[/bold] {source}")
-    documents = load_documents(source)
+    console.print(f"[bold]Loading documents from:[/bold] {source_path}")
+    documents = load_documents(source_path)
     console.print(f"  Loaded {len(documents)} document(s)")
 
     chunker = RecursiveChunker(settings.chunking)
@@ -131,6 +132,7 @@ def build_communities(
     detector = CommunityDetector(
         algorithm=settings.graph.community_algorithm,
         max_levels=settings.graph.max_community_levels,
+        resolutions=settings.graph.resolutions,
     )
     hierarchy = detector.detect(graph)
 

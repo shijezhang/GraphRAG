@@ -8,6 +8,8 @@ from pathlib import Path
 import igraph as ig
 import networkx as nx
 
+from src.config import DEFAULT_GRAPH_RESOLUTIONS
+
 logger = logging.getLogger(__name__)
 
 
@@ -60,16 +62,22 @@ def load_community_hierarchy(path: str | Path) -> list[list[Community]]:
 
 
 class CommunityDetector:
-    def __init__(self, algorithm: str = "leiden", max_levels: int = 3):
+    def __init__(
+        self,
+        algorithm: str = "leiden",
+        max_levels: int = 3,
+        resolutions: list[float] | None = None,
+    ):
         self.algorithm = algorithm
         self.max_levels = max_levels
+        self.resolutions = list(resolutions or DEFAULT_GRAPH_RESOLUTIONS)
 
     def detect(self, graph: nx.Graph, resolutions: list[float] | None = None) -> list[list[Community]]:
         if graph.number_of_nodes() == 0:
             return []
 
         if resolutions is None:
-            resolutions = self._default_resolutions()
+            resolutions = self.resolutions
 
         ig_graph, node_mapping = self._nx_to_igraph(graph)
         reverse_mapping = {v: k for k, v in node_mapping.items()}
@@ -91,9 +99,6 @@ class CommunityDetector:
                 logger.info(f"Level {level} (resolution={resolution:.2f}): {len(communities)} communities")
 
         return hierarchy
-
-    def _default_resolutions(self) -> list[float]:
-        return [0.5, 1.0, 2.0, 4.0][: self.max_levels]
 
     def _nx_to_igraph(self, graph: nx.Graph) -> tuple[ig.Graph, dict[str, int]]:
         node_list = list(graph.nodes())

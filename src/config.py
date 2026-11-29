@@ -32,15 +32,27 @@ class EmbeddingConfig(BaseModel):
 
 
 class ChunkingConfig(BaseModel):
-    chunk_size: int = 1000
-    chunk_overlap: int = 200
+    chunk_size: int = 500
+    chunk_overlap: int = 100
     separators: list[str] = Field(default_factory=lambda: ["\n\n", "\n", "。", ".", " "])
+
+
+DEFAULT_GRAPH_RESOLUTIONS: list[float] = [0.5, 1.0, 2.0, 4.0]
 
 
 class GraphConfig(BaseModel):
     community_algorithm: Literal["leiden", "louvain"] = "leiden"
-    resolution: float = 1.0
+    resolutions: list[float] = Field(default_factory=lambda: list(DEFAULT_GRAPH_RESOLUTIONS))
     max_community_levels: int = 3
+
+    @field_validator("resolutions")
+    @classmethod
+    def validate_resolutions(cls, v: list[float]) -> list[float]:
+        if not v:
+            raise ValueError("graph.resolutions must contain at least one value")
+        if any(resolution <= 0 for resolution in v):
+            raise ValueError("graph.resolutions values must be positive")
+        return v
 
 
 class DenseRetrievalConfig(BaseModel):

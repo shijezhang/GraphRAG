@@ -26,7 +26,8 @@ chunking:
 
 graph:
   community_algorithm: leiden
-  resolution: 1.0
+  # One partition is produced per resolution; max_community_levels caps how many run.
+  resolutions: [0.5, 1.0, 2.0, 4.0]
   max_community_levels: 3
 
 retrieval:

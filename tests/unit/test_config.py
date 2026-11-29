@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from src.config import Settings, _resolve_env_vars
+from src.config import GraphConfig, Settings, _resolve_env_vars
 
 
 class TestResolveEnvVars:
@@ -71,3 +71,24 @@ class TestServerConfig:
 
     def test_default_host_is_localhost(self, settings_no_validate):
         assert settings_no_validate.server.host == "127.0.0.1"
+
+
+class TestDefaultDrift:
+    def test_yaml_matches_code_defaults(self, settings_no_validate):
+        """configs/default.yaml is the operational source; code defaults must match."""
+        code_defaults = Settings(llm={"api_key": "sk-test"})
+        yaml_data = settings_no_validate.model_dump()
+        code_data = code_defaults.model_dump()
+        yaml_data["llm"].pop("api_key")
+        code_data["llm"].pop("api_key")
+        assert yaml_data == code_data
+
+
+class TestGraphConfig:
+    def test_resolutions_must_not_be_empty(self):
+        with pytest.raises(ValidationError):
+            GraphConfig(resolutions=[])
+
+    def test_resolutions_must_be_positive(self):
+        with pytest.raises(ValidationError):
+            GraphConfig(resolutions=[0.0, 1.0])
