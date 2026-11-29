@@ -201,6 +201,10 @@ class PathsConfig(BaseModel):
     def llm_cache_dir(self) -> Path:
         return self.processed_data / ".llm_cache"
 
+    @property
+    def dense_dir(self) -> Path:
+        return self.processed_data / "dense"
+
 
 class ServerConfig(BaseModel):
     host: str = "127.0.0.1"

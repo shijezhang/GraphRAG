@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | D1 | GLOBAL 检索的 `top_n=60`、`relevance>0.2` 是否配置化 | 保持硬编码 / 提升为 `graph_global` 配置并设默认值 | 配置面扩大，但可按语料调优 | 已完成：`prefilter_top_n` / `relevance_threshold` |
 | D2 | `QueryRouter` 的 LLM 路由模式是否保留 | 删除（无入口可达）/ 增加配置开关并接线 | 删除减少代码；保留需要新增配置与测试 | 已完成：`router.use_llm` 接线 |
-| D3 | Dense 索引是否持久化 | 删除 `save/load` 与 README 声明 / 接入流水线产出 `dense.index` | 删除最简；接线是功能扩展。若接线，`dense_chunks.json` 必须与 `chunks.json` 同序全量，否则按文件位置归一后的 `chunk_index` 会与图谱 `source_chunks` 错位 | 待执行（已确认持久化） |
+| D3 | Dense 索引是否持久化 | 删除 `save/load` 与 README 声明 / 接入流水线产出 `dense.index` | 删除最简；接线是功能扩展。若接线，`dense_chunks.json` 必须与 `chunks.json` 同序全量，否则按文件位置归一后的 `chunk_index` 会与图谱 `source_chunks` 错位 | 已完成：`build-dense` / `--with-dense` / 启动优先加载 |
 | D4 | `graph_global.search(community_level=...)` 与预筛索引层级不一致 | 保持调用约定 / 按请求层级重建索引 | 当前无调用方传入覆盖值 | 已完成：每层独立 BM25 索引 |
 | D5 | `app.py` 的全局 Agent + 每请求 history 快照 | 保持现状 / 按会话维护 history / 每请求独立 Agent | 影响多用户并发语义与内存占用 | 待执行（已确认按会话隔离） |
 

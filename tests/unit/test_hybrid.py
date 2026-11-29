@@ -23,6 +23,23 @@ class _FakeGraphLocal:
         return self.hits
 
 
+class _FakeDense:
+    def __init__(self, chunk_count: int = 1):
+        self.loaded = False
+        self.indexed = False
+        self._chunk_count = chunk_count
+
+    def load(self, path):
+        self.loaded = True
+
+    def index(self, chunks):
+        self.indexed = True
+
+    @property
+    def chunk_count(self) -> int:
+        return self._chunk_count
+
+
 def _chunk(index: int) -> Chunk:
     return Chunk(content=f"chunk-{index}", metadata={}, chunk_index=index)
 
@@ -55,3 +72,54 @@ class TestLocalFusion:
         retriever = HybridRetriever(settings)
 
         assert retriever.router.use_llm is True
+
+
+class TestDenseIndexSelection:
+    def _settings(self, tmp_path) -> Settings:
+        return Settings(llm={"api_key": "sk-test"}, paths={"processed_data": tmp_path})
+
+    def _index(self, tmp_path, settings: Settings, dense: _FakeDense):
+        chunks_path = tmp_path / "chunks.json"
+        Chunk.save_to_json([_chunk(0)], chunks_path)
+        retriever = HybridRetriever(settings)
+        retriever._dense = dense
+        retriever.index_from_files(
+            chunks_path=chunks_path,
+            graph_path=tmp_path / "missing-graph.json",
+            communities_path=tmp_path / "missing-communities.json",
+            use_dense=True,
+        )
+        return retriever
+
+    def test_loads_persisted_index(self, tmp_path):
+        settings = self._settings(tmp_path)
+        dense_dir = settings.paths.dense_dir
+        dense_dir.mkdir(parents=True)
+        (dense_dir / "dense.index").write_text("stub", encoding="utf-8")
+        dense = _FakeDense()
+
+        self._index(tmp_path, settings, dense)
+
+        assert dense.loaded is True
+        assert dense.indexed is False
+
+    def test_builds_when_no_persisted_index(self, tmp_path):
+        settings = self._settings(tmp_path)
+        dense = _FakeDense()
+
+        self._index(tmp_path, settings, dense)
+
+        assert dense.indexed is True
+        assert dense.loaded is False
+
+    def test_rebuilds_when_persisted_chunk_count_differs(self, tmp_path):
+        settings = self._settings(tmp_path)
+        dense_dir = settings.paths.dense_dir
+        dense_dir.mkdir(parents=True)
+        (dense_dir / "dense.index").write_text("stub", encoding="utf-8")
+        dense = _FakeDense(chunk_count=99)
+
+        self._index(tmp_path, settings, dense)
+
+        assert dense.loaded is True
+        assert dense.indexed is True

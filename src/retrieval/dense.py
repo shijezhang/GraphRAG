@@ -63,7 +63,12 @@ class DenseRetriever:
             results.append((self._chunks[idx], float(score)))
         return results
 
+    @property
+    def chunk_count(self) -> int:
+        return len(self._chunks)
+
     def save(self, path: str | Path) -> None:
+        """Persist the FAISS index and the exact chunk list it was built from."""
         import faiss
 
         path = Path(path)
@@ -73,8 +78,16 @@ class DenseRetriever:
         Chunk.save_to_json(self._chunks, path / "dense_chunks.json")
 
     def load(self, path: str | Path) -> None:
+        """Load a persisted index.
+
+        ``dense_chunks.json`` must be the full corpus in the same order as
+        ``chunks.json``; otherwise corpus-global ``chunk_index`` values and
+        fusion identities diverge from the graph artifacts.
+        """
         import faiss
 
         path = Path(path)
         self._index = faiss.read_index(str(path / "dense.index"))
         self._chunks = Chunk.load_from_json(path / "dense_chunks.json")
+        if self._index.ntotal != len(self._chunks):
+            raise ValueError(f"Dense index has {self._index.ntotal} vectors but {len(self._chunks)} chunks")

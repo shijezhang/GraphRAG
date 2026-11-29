@@ -40,9 +40,9 @@ CommunitySummarizer                        LLM 并发生成摘要
 SparseRetriever                            BM25，CJK 字符级分词
   → BM25 倒排索引 (内存)
 
-DenseRetriever (可选，未接入 build_pipeline)
+DenseRetriever (可选)
   BAAI/bge-m3 (sentence-transformers) + FAISS IndexFlatIP
-  → 进程内 FAISS 索引，默认关闭
+  → data/processed/dense/（build-dense / --with-dense，默认关闭）
 ```
 
 ### 在线检索阶段
@@ -120,6 +120,9 @@ bash scripts/build_pipeline.sh --source /path/to/docs
 # 增量重建（跳过已完成步骤）
 bash scripts/build_pipeline.sh --skip-ingest          # 跳过分块，从图谱构建开始
 bash scripts/build_pipeline.sh --skip-ingest --skip-graph  # 只重跑社区摘要
+
+# 额外构建可选的 Dense 索引
+bash scripts/build_pipeline.sh --with-dense
 ```
 
 构建产物：
@@ -129,6 +132,7 @@ bash scripts/build_pipeline.sh --skip-ingest --skip-graph  # 只重跑社区摘�
 | `data/processed/chunks.json` | 分块后的文档片段 |
 | `data/graphs/knowledge_graph.json` | 知识图谱（实体 + 关系） |
 | `data/graphs/communities.json` | 社区层级结构与 LLM 摘要 |
+| `data/processed/dense/` | 可选：FAISS 索引与对应 chunks（`build-dense` / `--with-dense`） |
 
 ### 5. 启动 Web UI
 
@@ -152,6 +156,7 @@ graphrag info
 graphrag ingest data/raw/
 graphrag build-graph
 graphrag build-communities
+graphrag build-dense
 ```
 
 所有子命令均接受 `--config path/to/config.yaml` 参数以覆盖默认配置路径。
@@ -226,7 +231,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 15 个测试模块，127 个测试用例
+│   ├── unit/                  # 16 个测试模块，132 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）
@@ -277,7 +282,7 @@ python eval/run_eval.py
 - **评测集规模小**：仅 10 题，统计显著性有限，结论仅供参考
 - **全量重建**：不支持增量更新图谱，每次需从头运行索引流程
 - **实体去重**：基于字符串相似度（SequenceMatcher），字面不同但语义等价的实体可能无法合并
-- **Dense 检索为可选**：FAISS + bge-m3 在首次运行时需下载模型，默认关闭，需在 `index_from_files(use_dense=True)` 显式启用
+- **Dense 检索为可选**：FAISS + bge-m3 在首次运行时需下载模型，默认关闭；可用 `build-dense` / `--with-dense` 持久化索引，`index_from_files(use_dense=True)` 会优先加载持久化索引。持久化的 `dense_chunks.json` 必须与 `chunks.json` 同序全量。
 - **单机部署**：当前架构不支持分布式图谱构建
 
 ---

@@ -83,6 +83,7 @@ class TestPathsConfig:
         assert p.chunks_file.name == "chunks.json"
         assert p.graph_file.name == "knowledge_graph.json"
         assert p.communities_file.name == "communities.json"
+        assert p.dense_dir.name == "dense"
         assert ".llm_cache" in str(p.llm_cache_dir)
 
 

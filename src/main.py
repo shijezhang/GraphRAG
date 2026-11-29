@@ -177,6 +177,40 @@ def _print_llm_stats(stats: LLMStats) -> None:
 
 
 @app.command()
+def build_dense(
+    chunks_file: str = typer.Argument("", help="chunks JSON 文件路径（默认读取配置）"),
+    config: str = typer.Option("configs/default.yaml", help="配置文件路径"),
+    output: str = typer.Option("", help="输出目录（默认读取配置 paths.dense_dir）"),
+):
+    """构建并持久化 FAISS 稠密索引（需要 embedding 依赖）"""
+    import logging
+
+    from src.retrieval.dense import DenseRetriever
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    settings = get_settings(config)
+
+    chunks_path = chunks_file or str(settings.paths.chunks_file)
+    output_dir = Path(output or str(settings.paths.dense_dir))
+
+    console.print(f"[bold]Loading chunks from:[/bold] {chunks_path}")
+    chunks = Chunk.load_from_json(chunks_path)
+    console.print(f"  Loaded {len(chunks)} chunk(s)")
+
+    console.print("[bold]Building dense index...[/bold]")
+    retriever = DenseRetriever(settings.embedding, settings.retrieval.dense)
+    retriever.index(chunks)
+    retriever.save(output_dir)
+    console.print(f"[green]Dense index saved to {output_dir}[/green]")
+
+    table = Table(title="Dense Index Statistics")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="magenta")
+    table.add_row("Chunks", str(retriever.chunk_count))
+    console.print(table)
+
+
+@app.command()
 def chat(config: str = typer.Option("configs/default.yaml", help="配置文件路径")):
     """启动交互式对话 Agent"""
     import logging
