@@ -31,7 +31,15 @@ class RetrievalResult:
 class HybridRetriever:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.router = QueryRouter(settings.llm, use_llm=False, router_config=settings.retrieval.router)
+        router_llm = (
+            create_llm_client(settings.llm, settings.paths.llm_cache_dir) if settings.retrieval.router.use_llm else None
+        )
+        self.router = QueryRouter(
+            settings.llm,
+            use_llm=settings.retrieval.router.use_llm,
+            router_config=settings.retrieval.router,
+            llm=router_llm,
+        )
         self.sparse = SparseRetriever(settings.retrieval.sparse)
         self.graph_local = GraphLocalRetriever(settings.retrieval.graph_local)
         self.graph_global = GraphGlobalRetriever(

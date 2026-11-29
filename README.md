@@ -184,6 +184,7 @@ graphrag build-communities
 | `retrieval.graph_global.prefilter_top_n` | `60` | Map 前 BM25 预筛候选数 |
 | `retrieval.graph_global.relevance_threshold` | `0.2` | Map 结果相关性阈值 |
 | `retrieval.router.global_threshold` | `0.5` | 路由到 GLOBAL 的最低得分 |
+| `retrieval.router.use_llm` | `false` | 使用 LLM 二分类替代关键词启发式（每查询多一次调用） |
 | `server.host` | `127.0.0.1` | Web UI 绑定地址 |
 | `server.port` | `7860` | Web UI 端口 |
 | `server.auth_username` | `null` | Basic Auth 用户名（可选） |
@@ -225,7 +226,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 15 个测试模块，123 个测试用例
+│   ├── unit/                  # 15 个测试模块，127 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from src.config import LLMConfig, RouterConfig
-from src.extraction.llm_client import create_llm_client
+from src.extraction.llm_client import LLMClientProtocol, create_llm_client
 
 logger = logging.getLogger(__name__)
 
@@ -40,9 +40,14 @@ class QueryRouter:
         llm_config: LLMConfig | None = None,
         use_llm: bool = False,
         router_config: RouterConfig | None = None,
+        llm: LLMClientProtocol | None = None,
     ):
         self.use_llm = use_llm
-        self.llm = create_llm_client(llm_config) if llm_config and use_llm else None
+        if use_llm and llm is None:
+            if llm_config is None:
+                raise ValueError("llm_config or llm is required when use_llm=True")
+            llm = create_llm_client(llm_config)
+        self.llm = llm
         self.config = router_config or RouterConfig()
 
     def route(self, query: str) -> RoutingResult:

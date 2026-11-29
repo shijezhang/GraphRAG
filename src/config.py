@@ -156,6 +156,7 @@ DEFAULT_LOCAL_PATTERNS: list[str] = ["什么是", "是什么", "what is", "who i
 
 
 class RouterConfig(BaseModel):
+    use_llm: bool = False
     global_keywords: list[str] = Field(default_factory=lambda: list(DEFAULT_GLOBAL_KEYWORDS))
     local_patterns: list[str] = Field(default_factory=lambda: list(DEFAULT_LOCAL_PATTERNS))
     keyword_score: float = 0.3

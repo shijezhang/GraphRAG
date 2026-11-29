@@ -44,3 +44,14 @@ class TestLocalFusion:
 
         assert result.query_type.value == "local"
         assert len(result.chunks) == 2
+
+    def test_router_llm_mode_follows_config(self, tmp_path):
+        settings = Settings(
+            llm={"api_key": "sk-test"},
+            retrieval={"router": {"use_llm": True}},
+            paths={"processed_data": tmp_path},
+        )
+
+        retriever = HybridRetriever(settings)
+
+        assert retriever.router.use_llm is True
