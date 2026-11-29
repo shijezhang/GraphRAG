@@ -136,6 +136,10 @@ class TestChatRetry:
 
 
 class TestCache:
+    def test_cache_is_opt_in(self):
+        client = LLMClient(LLMConfig(api_key="sk-test"))
+        assert client.cache_dir is None
+
     def test_cache_hit_skips_call(self, monkeypatch, tmp_path):
         calls = {"n": 0}
 

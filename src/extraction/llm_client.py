@@ -82,7 +82,7 @@ class LLMClientProtocol(Protocol):
 
 
 class LLMClient:
-    def __init__(self, config: LLMConfig, cache_dir: str | Path | None = "data/processed/.llm_cache"):
+    def __init__(self, config: LLMConfig, cache_dir: str | Path | None = None):
         self.config = config
         self.client = OpenAI(api_key=config.api_key.get_secret_value(), base_url=config.base_url)
         self.cache_dir = Path(cache_dir) if cache_dir else None
@@ -226,9 +226,7 @@ class LLMClient:
         )
 
 
-def create_llm_client(
-    config: LLMConfig, cache_dir: str | Path | None = "data/processed/.llm_cache"
-) -> LLMClientProtocol:
+def create_llm_client(config: LLMConfig, cache_dir: str | Path | None = None) -> LLMClientProtocol:
     """Build an LLM client for the configured provider.
 
     All currently supported providers (deepseek, openai, and other OpenAI-compatible
@@ -236,6 +234,9 @@ def create_llm_client(
     `LLMClient` pointed at `config.base_url`. Centralizing construction here means
     callers depend on `LLMClientProtocol` rather than the concrete class, so tests
     can inject a fake implementing the same protocol.
+
+    Response caching is opt-in: composition roots that know the project layout
+    pass `settings.paths.llm_cache_dir`. Library objects never invent a path.
     """
     return LLMClient(config, cache_dir=cache_dir)
 

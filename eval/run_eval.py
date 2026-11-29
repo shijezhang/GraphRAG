@@ -76,22 +76,22 @@ def llm_judge(llm: LLMClient, question: str, reference: str, answer: str) -> tup
 
 def run_evaluation():
     settings = get_settings()
-    llm = LLMClient(settings.llm, cache_dir="data/processed/.llm_cache")
+    llm = LLMClient(settings.llm, cache_dir=settings.paths.llm_cache_dir)
 
     # Load data
-    chunks = Chunk.load_from_json("data/processed/chunks.json")
-    questions = json.loads(Path("eval/questions.json").read_text())
+    chunks = Chunk.load_from_json(settings.paths.chunks_file)
+    questions = json.loads((settings.paths.eval_data / "questions.json").read_text())
 
     # Init retrievers
     bm25 = SparseRetriever(settings.retrieval.sparse)
     bm25.index(chunks)
 
-    builder = GraphBuilder.load("data/graphs/knowledge_graph.json")
+    builder = GraphBuilder.load(settings.paths.graph_file)
     graph_local = GraphLocalRetriever(settings.retrieval.graph_local)
     graph_local.index(builder.graph, chunks)
 
     graph_global = GraphGlobalRetriever(settings.retrieval.graph_global, settings.llm)
-    graph_global.load_communities("data/graphs/communities.json")
+    graph_global.load_communities(settings.paths.communities_file)
 
     results: list[EvalResult] = []
 
@@ -151,9 +151,10 @@ def run_evaluation():
         print(f"  Graph Global: KC={gg_kc:.2f}  Score={gg_score:.0f}  ({gg_latency:.0f}ms)")
 
     # Save detailed results
-    Path("eval/results").mkdir(exist_ok=True)
+    results_dir = settings.paths.eval_data / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
     results_data = [vars(r) for r in results]
-    Path("eval/results/detailed.json").write_text(json.dumps(results_data, ensure_ascii=False, indent=2))
+    (results_dir / "detailed.json").write_text(json.dumps(results_data, ensure_ascii=False, indent=2))
 
     # Print summary table
     print_summary(results, questions)

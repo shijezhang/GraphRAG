@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import igraph as ig
 import networkx as nx
@@ -18,6 +20,43 @@ class Community:
     title: str = ""
     key_findings: list[str] = field(default_factory=list)
     importance_score: float = 0.0
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "level": self.level,
+            "node_keys": self.node_keys,
+            "title": self.title,
+            "summary": self.summary,
+            "key_findings": self.key_findings,
+            "importance_score": self.importance_score,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Community:
+        return cls(
+            id=data["id"],
+            level=data["level"],
+            node_keys=list(data.get("node_keys", [])),
+            title=data.get("title", ""),
+            summary=data.get("summary", ""),
+            key_findings=list(data.get("key_findings", [])),
+            importance_score=float(data.get("importance_score", 0.0)),
+        )
+
+
+def save_community_hierarchy(hierarchy: list[list[Community]], path: str | Path) -> None:
+    """Write a list-of-levels community hierarchy using the canonical schema."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = [[community.to_dict() for community in level] for level in hierarchy]
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def load_community_hierarchy(path: str | Path) -> list[list[Community]]:
+    """Read a list-of-levels community hierarchy."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    return [[Community.from_dict(item) for item in level] for level in raw]
 
 
 class CommunityDetector:

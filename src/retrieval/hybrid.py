@@ -7,6 +7,7 @@ from pathlib import Path
 
 from src.config import Settings
 from src.document.chunker import Chunk
+from src.extraction.llm_client import create_llm_client
 from src.graph.builder import GraphBuilder
 from src.retrieval.dense import DenseRetriever
 from src.retrieval.fusion import fuse
@@ -33,7 +34,11 @@ class HybridRetriever:
         self.router = QueryRouter(settings.llm, use_llm=False, router_config=settings.retrieval.router)
         self.sparse = SparseRetriever(settings.retrieval.sparse)
         self.graph_local = GraphLocalRetriever(settings.retrieval.graph_local)
-        self.graph_global = GraphGlobalRetriever(settings.retrieval.graph_global, settings.llm)
+        self.graph_global = GraphGlobalRetriever(
+            settings.retrieval.graph_global,
+            settings.llm,
+            llm=create_llm_client(settings.llm, settings.paths.llm_cache_dir),
+        )
         self._dense: DenseRetriever | None = None
         self._indexed = False
 
@@ -45,11 +50,14 @@ class HybridRetriever:
 
     def index_from_files(
         self,
-        chunks_path: str | Path = "data/processed/chunks.json",
-        graph_path: str | Path = "data/graphs/knowledge_graph.json",
-        communities_path: str | Path = "data/graphs/communities.json",
+        chunks_path: str | Path | None = None,
+        graph_path: str | Path | None = None,
+        communities_path: str | Path | None = None,
         use_dense: bool = False,
     ) -> None:
+        chunks_path = chunks_path or self.settings.paths.chunks_file
+        graph_path = graph_path or self.settings.paths.graph_file
+        communities_path = communities_path or self.settings.paths.communities_file
         chunks = self._load_chunks(chunks_path)
 
         self.sparse.index(chunks)

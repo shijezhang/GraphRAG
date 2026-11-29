@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -9,7 +8,7 @@ from rank_bm25 import BM25Okapi
 
 from src.config import GraphGlobalConfig, LLMConfig
 from src.extraction.llm_client import LLMClientProtocol, create_llm_client
-from src.graph.community import Community
+from src.graph.community import Community, load_community_hierarchy
 
 logger = logging.getLogger(__name__)
 
@@ -149,22 +148,5 @@ class GraphGlobalRetriever:
         return self.llm.chat(REDUCE_SYSTEM, user_prompt)
 
     def load_communities(self, path: str | Path) -> None:
-        path = Path(path)
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        self._communities = []
-        for level_data in raw:
-            communities = []
-            for c in level_data:
-                communities.append(
-                    Community(
-                        id=c["id"],
-                        level=c["level"],
-                        node_keys=c.get("node_keys", []),
-                        title=c.get("title", ""),
-                        summary=c.get("summary", ""),
-                        key_findings=c.get("key_findings", []),
-                        importance_score=c.get("importance_score", 0.0),
-                    )
-                )
-            self._communities.append(communities)
+        self._communities = load_community_hierarchy(path)
         self._build_bm25_index()

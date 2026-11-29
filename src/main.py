@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -63,6 +62,7 @@ def build_graph(
 
     from src.document.chunker import Chunk
     from src.extraction.entity_extractor import EntityRelationExtractor
+    from src.extraction.llm_client import create_llm_client
     from src.graph.builder import GraphBuilder
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -76,7 +76,10 @@ def build_graph(
     console.print(f"  Loaded {len(chunks)} chunk(s)")
 
     console.print("[bold]Extracting entities and relations...[/bold]")
-    extractor = EntityRelationExtractor(settings.llm)
+    extractor = EntityRelationExtractor(
+        settings.llm,
+        llm=create_llm_client(settings.llm, settings.paths.llm_cache_dir),
+    )
     result = extractor.extract_from_chunks(chunks)
     console.print(f"  Extracted {len(result.entities)} entities, {len(result.relations)} relations")
 
@@ -108,8 +111,9 @@ def build_communities(
     """在知识图谱上运行社区发现并生成层级摘要"""
     import logging
 
+    from src.extraction.llm_client import create_llm_client
     from src.graph.builder import GraphBuilder
-    from src.graph.community import CommunityDetector
+    from src.graph.community import CommunityDetector, save_community_hierarchy
     from src.graph.summarizer import CommunitySummarizer
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -133,11 +137,14 @@ def build_communities(
     summarizer = None
     if summarize and hierarchy:
         console.print("[bold]Generating community summaries...[/bold]")
-        summarizer = CommunitySummarizer(settings.llm)
+        summarizer = CommunitySummarizer(
+            settings.llm,
+            llm=create_llm_client(settings.llm, settings.paths.llm_cache_dir),
+        )
         for level_communities in hierarchy:
             summarizer.summarize_communities(level_communities, graph)
 
-    _save_communities(hierarchy, output_path)
+    save_community_hierarchy(hierarchy, output_path)
     console.print(f"[green]Communities saved to {output_path}[/green]")
 
     table = Table(title="Community Hierarchy")
@@ -166,27 +173,6 @@ def _print_llm_stats(stats: LLMStats) -> None:
     table.add_row("Cache Hits", str(d["cache_hits"]))
     table.add_row("Success Rate", f"{d['success_rate']:.1%}")
     console.print(table)
-
-
-def _save_communities(hierarchy: list, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = []
-    for level_communities in hierarchy:
-        level_data = []
-        for c in level_communities:
-            level_data.append(
-                {
-                    "id": c.id,
-                    "level": c.level,
-                    "node_keys": c.node_keys,
-                    "title": c.title,
-                    "summary": c.summary,
-                    "key_findings": c.key_findings,
-                    "importance_score": c.importance_score,
-                }
-            )
-        data.append(level_data)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 @app.command()
