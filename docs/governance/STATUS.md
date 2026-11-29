@@ -75,7 +75,7 @@ Foundation: src.config   src.utils
 | B9 | 独立复审修复：eval 缓存、AST 守卫、测试有效性、配置校验 | 111 passed；ruff clean；smoke OK | `5a429be` |
 | B10 | 融合 top-k 归属修正 + GraphLocal 行为基线 | 115 passed；ruff clean；smoke OK | `6da8e74` |
 | B11 | 复核修复：AST 自环假阳性 + 守卫边界补强 | 119 passed；ruff clean；smoke OK | `ff66f5b` |
-| B12 | pipeline 脚本去掉默认源/产物路径字面量 | `bash -n`、`--help`、dry run 通过；119 passed | 待提交 |
+| B12 | pipeline 脚本去掉默认源/产物路径字面量 | `bash -n`、`--help`、dry run 通过；119 passed | `99352b6` |
 
 ## 验证证据
 
