@@ -80,7 +80,11 @@ class QueryRouter:
 
     def _route_llm(self, query: str) -> RoutingResult:
         user_prompt = ROUTER_USER.format(query=query)
-        response = self.llm.chat(ROUTER_SYSTEM, user_prompt).strip().upper()
+        try:
+            response = self.llm.chat(ROUTER_SYSTEM, user_prompt).strip().upper()
+        except Exception as e:
+            logger.warning(f"LLM routing failed; falling back to heuristic: {e}")
+            return self._route_heuristic(query)
 
         if "GLOBAL" in response:
             return RoutingResult(query_type=QueryType.GLOBAL, confidence=0.9)

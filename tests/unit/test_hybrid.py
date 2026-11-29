@@ -24,20 +24,20 @@ class _FakeGraphLocal:
 
 
 class _FakeDense:
-    def __init__(self, chunk_count: int = 1):
+    def __init__(self, load_error: Exception | None = None):
         self.loaded = False
         self.indexed = False
-        self._chunk_count = chunk_count
+        self.expected_chunks = None
+        self.load_error = load_error
 
-    def load(self, path):
+    def load(self, path, expected_chunks=None):
         self.loaded = True
+        self.expected_chunks = expected_chunks
+        if self.load_error is not None:
+            raise self.load_error
 
     def index(self, chunks):
         self.indexed = True
-
-    @property
-    def chunk_count(self) -> int:
-        return self._chunk_count
 
 
 def _chunk(index: int) -> Chunk:
@@ -72,6 +72,8 @@ class TestLocalFusion:
         retriever = HybridRetriever(settings)
 
         assert retriever.router.use_llm is True
+        assert retriever.router.llm is not None
+        assert retriever.router.llm.cache_dir == tmp_path / ".llm_cache"
 
 
 class TestDenseIndexSelection:
@@ -102,6 +104,7 @@ class TestDenseIndexSelection:
 
         assert dense.loaded is True
         assert dense.indexed is False
+        assert [chunk.content for chunk in dense.expected_chunks] == ["chunk-0"]
 
     def test_builds_when_no_persisted_index(self, tmp_path):
         settings = self._settings(tmp_path)
@@ -112,12 +115,12 @@ class TestDenseIndexSelection:
         assert dense.indexed is True
         assert dense.loaded is False
 
-    def test_rebuilds_when_persisted_chunk_count_differs(self, tmp_path):
+    def test_rebuilds_when_persisted_index_does_not_match(self, tmp_path):
         settings = self._settings(tmp_path)
         dense_dir = settings.paths.dense_dir
         dense_dir.mkdir(parents=True)
         (dense_dir / "dense.index").write_text("stub", encoding="utf-8")
-        dense = _FakeDense(chunk_count=99)
+        dense = _FakeDense(load_error=ValueError("fingerprint mismatch"))
 
         self._index(tmp_path, settings, dense)
 

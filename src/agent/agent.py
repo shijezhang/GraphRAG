@@ -49,15 +49,22 @@ class ExpertAgent:
         self.retriever = retriever or HybridRetriever(settings)
         self.history: list[Message] = []
         self.max_history: int = 10
+        self.use_dense = settings.retrieval.dense.enabled
 
     def initialize(
         self,
         chunks_path: str | None = None,
         graph_path: str | None = None,
         communities_path: str | None = None,
-        use_dense: bool = False,
+        use_dense: bool | None = None,
     ) -> None:
-        self.retriever.index_from_files(chunks_path, graph_path, communities_path, use_dense)
+        self.use_dense = self.use_dense if use_dense is None else use_dense
+        self.retriever.index_from_files(
+            chunks_path,
+            graph_path,
+            communities_path,
+            use_dense=self.use_dense,
+        )
         logger.info("Agent initialized with all retrieval indices")
 
     def chat(self, query: str, history: list[Message] | None = None) -> str:
@@ -100,7 +107,7 @@ class ExpertAgent:
 
     def _start_turn(self, query: str, history: list[Message] | None = None) -> RetrievalResult:
         self._resolve_history(history).append(Message(role="user", content=query))
-        return self.retriever.search(query)
+        return self.retriever.search(query, use_dense=self.use_dense)
 
     def _finish_turn(
         self,

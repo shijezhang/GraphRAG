@@ -62,7 +62,7 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 
 ### 在线查询
 
-- `HybridRetriever` 是统一入口。路由默认使用启发式模式；`retrieval.router.use_llm=true` 时 `QueryRouter` 改为 LLM 二分类（每查询多一次调用，使用带缓存的客户端）。关键词、阈值、惩罚系数在 `RouterConfig` 中配置。
+- `HybridRetriever` 是统一入口。路由默认使用启发式模式；`retrieval.router.use_llm=true` 时 `QueryRouter` 改为 LLM 二分类（每查询多一次调用，使用带缓存的客户端），LLM 调用失败会回退到启发式。关键词、阈值、惩罚系数在 `RouterConfig` 中配置。
 - LOCAL 路径并发执行 BM25 与 graph_local（`ThreadPoolExecutor(max_workers=2)`），可选加入 dense，然后 `fuse()` 融合。默认 RRF（`k=60`），因为 BM25 分数量级（几十）与图检索（0–1）不可直接比较；`max_score` 仅作备选。最终截断使用 `retrieval.fusion.top_k`，`retrieval.dense.top_k` 只控制 Dense 源自身的候选数。
 - GLOBAL 路径对 `retrieval.graph_global.community_level` 指定的社区层构建 BM25 索引，按 `prefilter_top_n`（默认 60）预筛，Map 阶段并发让 LLM 评估相关性并抽取要点，保留 relevance > `relevance_threshold`（默认 0.2）后取 `top_k`，最后 Reduce 一次生成完整答案。每个社区层各有自己的 BM25 索引，`search(..., community_level=N)` 会使用第 N 层的索引。它**返回最终答案字符串而不是 chunks**。社区预筛与 BM25 检索共用 `retrieval/tokenization.py::tokenize`，中文查询勿改回 `.split()`。
 - `ExpertAgent` 对 GLOBAL 结果直接使用 `global_answer`，对 LOCAL 取前 5 个片段（每个截断 500 字符）拼入 Prompt。回答末尾的 `📎 检索方式: ... | 类型: ...` 来源标注是 `app.py` 解析 UI 元数据的隐式契约，修改格式需同步改 `app.py`。
@@ -75,13 +75,13 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 - **LLM 调用统一走 `LLMClientProtocol`**（`@runtime_checkable` Protocol + `create_llm_client()` 工厂）。新增依赖 LLM 的组件时接受 `llm: LLMClientProtocol | None = None` 参数并在测试中注入 `tests/helpers.py::MockLLMClient`，不要 monkeypatch OpenAI SDK。
 - `batch_chat` / `batch_chat_json` 按 `llm.concurrency` 并发，**失败项在结果列表对应位置返回 `None` 而不抛异常**，调用方必须处理。`chat_json` 对截断/带 Markdown 围栏的 LLM 输出有恢复逻辑（`_parse_json_response`）。
 - LLM 缓存是 opt-in：`create_llm_client` 默认无缓存；索引/eval 组合根显式传 `settings.paths.llm_cache_dir`，`ExpertAgent` 显式 `cache_dir=None`。缓存 key 为 `SHA-256(model|system|user)`，`chat_stream` 不缓存也不重试。
-- **Dense 检索默认关闭，索引可持久化**：`graphrag build-dense` 通过 `DenseRetriever.index/save` 写入 `paths.dense_dir`（默认 `data/processed/dense/`）；`index_from_files(..., use_dense=True)` 优先 `load` 持久化索引，缺失、损坏或 chunk 数不一致时重建。`dense_chunks.json` 必须与 `chunks.json` 同序全量，否则 `chunk_index` 与图谱 `source_chunks` 会错位。`faiss` / `sentence_transformers` 均为函数内延迟 import。
+- **Dense 检索默认关闭，索引可持久化**：`graphrag build-dense` 通过 `DenseRetriever.index/save` 写入 `paths.dense_dir`（默认 `data/processed/dense/`），同时保存 `dense_meta.json`（模型、维度、chunk 指纹）。设置 `retrieval.dense.enabled=true` 后，`ExpertAgent.initialize()` 会加载/构建 dense，并在每次 `search` 传入 `use_dense`；`index_from_files(..., use_dense=True)` 优先 `load(dense_dir, expected_chunks=chunks)`，模型/维度/指纹不匹配时重建。`dense_chunks.json` 必须与 `chunks.json` 同序全量。`faiss` / `sentence_transformers` 均为函数内延迟 import。
 - 配置链路为 YAML → `Settings.from_yaml()` → `get_settings()`。`${ENV_VAR}` 仅在字符串值整体为占位符时替换（不支持行内插值），`.env` 在 `src.config` import 时由 `dotenv` 加载。代码内默认值必须与 `configs/default.yaml` 一致，`tests/unit/test_config.py::TestDefaultDrift` 会逐字段校验；配置文件缺失会抛 `FileNotFoundError`，仓库 YAML 的未知 key 由 `test_yaml_has_no_unknown_keys` 守护。
 - 产物路径统一走 `settings.paths.*`；`ingest` 的 `source`/`output` 缺省也解析自 `paths.raw_data`/`paths.chunks_file`。LLM 缓存路径由组合根显式传入 `paths.llm_cache_dir`。
 
 ## 测试
 
-- 全部为离线单元测试（16 个模块、136 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
+- 全部为离线单元测试（16 个模块、147 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
 - `tests/unit/test_architecture.py` 用 AST 校验模块无环、分层方向、顶层包登记与组合根隔离；合法的包内 re-export 不会误报；新增跨层 import 会使 CI 失败（见 ADR-0001/ADR-0006）。
 - pytest 配置在 `pyproject.toml`：`testpaths=["tests"]`、`asyncio_mode="auto"`、`tests/*` 豁免 `SIM117`。
 - 测试依赖通过构造函数注入：`MockLLMClient` 从预置的 `responses` / `json_responses` 队列按调用顺序返回；`ExpertAgent` 可注入 `retriever`；构造 `Settings` 时用 `validate=False` 以跳过 API key 校验。

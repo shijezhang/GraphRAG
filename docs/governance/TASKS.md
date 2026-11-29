@@ -24,6 +24,7 @@
 | T11 | 融合 top-k 归属修正 | P1 | `retrieval.fusion.top_k`；默认行为不变；回归测试 | 已完成 |
 | T12 | GraphLocal 行为基线 | P2 | 节点/边/邻居 chunk 收集、JSON 字符串兼容、无匹配 | 已完成 |
 | T13 | AST 守卫边界补强 | P1 | 自环/包 re-export 不误报；新顶层包必须登记分层；src 不得导入 app/eval | 已完成 |
+| T14 | D1–D5 复审修复 | P0 | Dense 指纹/模型/维度校验、测试非默认值、路由回退、level clamp、空 chunks、dense.enabled 接线 | 已完成 |
 
 ## 待确认（需要产品/架构决策）
 

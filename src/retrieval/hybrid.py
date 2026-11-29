@@ -84,19 +84,12 @@ class HybridRetriever:
             dense_dir = self.settings.paths.dense_dir
             if (dense_dir / "dense.index").exists():
                 try:
-                    self.dense.load(dense_dir)
+                    self.dense.load(dense_dir, expected_chunks=chunks)
                 except Exception as e:
                     logger.warning(f"Failed to load dense index from {dense_dir}: {e}; rebuilding")
                     self.dense.index(chunks)
                 else:
-                    if self.dense.chunk_count != len(chunks):
-                        logger.warning(
-                            f"Persisted dense index has {self.dense.chunk_count} chunks but "
-                            f"chunks.json has {len(chunks)}; rebuilding"
-                        )
-                        self.dense.index(chunks)
-                    else:
-                        logger.info(f"Dense index loaded from {dense_dir}")
+                    logger.info(f"Dense index loaded from {dense_dir}")
             else:
                 self.dense.index(chunks)
                 logger.info("Dense index ready")

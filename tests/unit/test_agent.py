@@ -13,14 +13,18 @@ class FakeRetriever:
     def __init__(self, results: list[RetrievalResult]):
         self._results = list(results)
         self.queries: list[str] = []
+        self.search_use_dense: list[bool] = []
         self.indexed = False
+        self.indexed_use_dense: bool | None = None
 
-    def search(self, query: str) -> RetrievalResult:
+    def search(self, query: str, use_dense: bool = False) -> RetrievalResult:
         self.queries.append(query)
+        self.search_use_dense.append(use_dense)
         return self._results.pop(0)
 
-    def index_from_files(self, *args, **kwargs) -> None:
+    def index_from_files(self, *args, use_dense: bool = False, **kwargs) -> None:
         self.indexed = True
+        self.indexed_use_dense = use_dense
 
 
 def _local_result(score: float = 0.9) -> RetrievalResult:
@@ -167,3 +171,29 @@ class TestExternalHistory:
 
         assert external == []
         assert agent.history == []
+
+
+class TestDenseSelection:
+    def test_dense_enabled_from_config_is_passed_to_search(self, settings_no_validate):
+        settings_no_validate.retrieval.dense.enabled = True
+        agent, _, retriever = _agent(settings_no_validate, [_local_result()], ["answer"])
+
+        agent.chat("question")
+
+        assert retriever.search_use_dense[-1] is True
+
+    def test_initialize_uses_config_dense_flag(self, settings_no_validate):
+        settings_no_validate.retrieval.dense.enabled = True
+        agent, _, retriever = _agent(settings_no_validate, [])
+
+        agent.initialize()
+
+        assert retriever.indexed_use_dense is True
+
+    def test_initialize_explicit_flag_overrides_config(self, settings_no_validate):
+        settings_no_validate.retrieval.dense.enabled = True
+        agent, _, retriever = _agent(settings_no_validate, [])
+
+        agent.initialize(use_dense=False)
+
+        assert retriever.indexed_use_dense is False

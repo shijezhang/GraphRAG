@@ -16,7 +16,7 @@
    `search` 与 `_prefilter_communities` 使用配置值，默认行为不变。
 2. 为每个社区层分别构建 BM25 索引（`dict[int, BM25Okapi | None]`）；`search(..., community_level=N)` 与 `_prefilter_communities(..., level=N)` 使用第 N 层的索引和社区列表。
 3. `configs/default.yaml` 显式写出两个新参数，漂移测试保证代码默认值一致。
-4. 测试覆盖：自定义 relevance_threshold 时低相关 Map 结果不进入 Reduce；请求 level 1 时使用 level 1 的索引而非默认层。
+4. 测试使用非默认值验证接线：`prefilter_top_n=2` 的截断、`relevance_threshold=0.5` 时 0.4 相关性被丢弃、`search(..., community_level=1)` 的 Map prompt 来自第 1 层；负层级在 `search` / `_prefilter_communities` 中 clamp 到 0。
 
 ## 后果
 

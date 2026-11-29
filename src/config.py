@@ -64,6 +64,7 @@ class GraphConfig(BaseModel):
 
 
 class DenseRetrievalConfig(BaseModel):
+    enabled: bool = False
     top_k: int = 10
 
 

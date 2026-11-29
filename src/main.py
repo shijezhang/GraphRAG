@@ -196,6 +196,9 @@ def build_dense(
     console.print(f"[bold]Loading chunks from:[/bold] {chunks_path}")
     chunks = Chunk.load_from_json(chunks_path)
     console.print(f"  Loaded {len(chunks)} chunk(s)")
+    if not chunks:
+        console.print("[red]No chunks found; run `graphrag ingest` first.[/red]")
+        raise typer.Exit(1)
 
     console.print("[bold]Building dense index...[/bold]")
     retriever = DenseRetriever(settings.embedding, settings.retrieval.dense)

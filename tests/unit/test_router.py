@@ -58,6 +58,17 @@ class TestQueryRouterLLM:
         assert result.query_type == QueryType.LOCAL
         assert result.confidence == 0.9
 
+    def test_llm_failure_falls_back_to_heuristic(self):
+        class _FailingLLM(MockLLMClient):
+            def chat(self, system, user, temperature=None):
+                raise RuntimeError("router unavailable")
+
+        router = QueryRouter(LLMConfig(api_key="sk-test"), use_llm=True, llm=_FailingLLM())
+
+        result = router.route("总结全文")
+
+        assert result.query_type == QueryType.GLOBAL
+
     def test_use_llm_requires_client_or_config(self):
         with pytest.raises(ValueError, match="llm_config or llm"):
             QueryRouter(use_llm=True)

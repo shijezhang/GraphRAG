@@ -49,13 +49,14 @@ Foundation: src.config   src.utils
 | E6 | `sparse._tokenize` 与 `graph_global` 的 `.split()` 是两套分词；后者对中文整体成一个 token | GLOBAL 的 BM25 预筛在中文上近乎失效 | 提取共享 CJK tokenizer | 已完成 |
 | E7 | 死代码：`ENTITY_MERGE_*`、`GraphBuilder._entity_registry`、空的 `src/evaluation/`、未使用的 `tiktoken` 依赖 | 误导后续开发与安装成本 | 删除（QueryRouter LLM 模式另议） | 已完成 |
 | E8 | 没有可执行的依赖方向/无环约束 | 后续开发可重新引入跨层依赖或环 | AST 架构测试纳入 CI | 已完成 |
-| E9 | `ExpertAgent.chat`/`chat_stream` 重复历史记账；`app.py` 用替换全局 history 的方式规避并发 | 行为一致性差，并发语义脆弱 | 提取统一记账路径；并发模型另议 | 记账归一已完成；UI 并发模型待决策 |
-| E10 | `DenseRetriever.save/load` 无调用方，README 却声称流水线产出 dense 索引 | 文档与实现不一致 | 待产品决策：接线或删除 | 待确认 |
-| E11 | `graph_global` 的 top_n=60、relevance>0.2 为硬编码 | 无法按语料调优 | 待决策是否提升为配置 | 待确认 |
+| E9 | `ExpertAgent.chat`/`chat_stream` 重复历史记账；`app.py` 用替换全局 history 的方式规避并发 | 行为一致性差，并发语义脆弱 | 提取统一记账路径；并发模型另议 | 已完成：记账归一 + 按会话 history |
+| E10 | `DenseRetriever.save/load` 无调用方，README 却声称流水线产出 dense 索引 | 文档与实现不一致 | 待产品决策：接线或删除 | 已完成：build-dense / --with-dense / 启动加载 |
+| E11 | `graph_global` 的 top_n=60、relevance>0.2 为硬编码 | 无法按语料调优 | 待决策是否提升为配置 | 已完成：prefilter_top_n / relevance_threshold |
 | E12 | `main.ingest --output` 默认值为字面量路径，绕过 `settings.paths` | 覆盖路径配置时行为不一致 | 默认改为 `settings.paths.chunks_file` | 已完成 |
 | E13 | 复审发现：eval GLOBAL 漏传缓存、AST 守卫可绕过、部分测试未验证目标行为、配置校验边缘 | 成本回归与“假绿”测试 | 注入缓存、增强导入解析/canary、spy 分辨率、补 NaN/inf/空社区校验 | 已完成 |
 | E14 | LOCAL 最终 top-k 借用 `dense.top_k` | 调整 dense 参数会意外改变本地结果数 | 新增 `retrieval.fusion.top_k` | 已完成 |
 | E15 | 复核发现：AST 守卫把包内 re-export 误判为自环；新顶层包/组合根 import 未覆盖 | 合法包结构被阻塞，守卫存在绕过面 | 过滤自环与隐式父包边、分层登记、禁止 src 导入 app/eval | 已完成 |
+| E16 | 复审发现：Dense 只校验数量、D1/D2 测试假绿、LLM 路由异常未回退、负 level 绕过预筛、空 chunks 崩溃、dense 入口不可达 | 静默旧索引/查询崩溃/测试未覆盖真实接线 | 指纹+模型+维度校验、非默认值测试、路由回退、level clamp、空 chunks 防护、dense.enabled 接线 | 已完成 |
 
 ## 批次记录
 
@@ -80,10 +81,11 @@ Foundation: src.config   src.utils
 | B14 | D2：LLM 路由模式配置接线 | 127 passed；ruff clean | `b117c90` |
 | B15 | D3：Dense 索引持久化 + build-dense/--with-dense | 132 passed；ruff clean | `015d03f` |
 | B16 | D5：Gradio 按会话隔离历史 + Agent 外部 history | 136 passed；ruff clean；smoke OK | `7615d0d` |
+| B17 | 复审修复：Dense 完整性/测试假绿/路由回退/负 level/空 chunks/dense 接线 | 147 passed；ruff clean；smoke OK | 待提交 |
 
 ## 验证证据
 
-- `pytest tests/ -q`：136 passed（16 个测试模块）。
+- `pytest tests/ -q`：147 passed（16 个测试模块）。
 - `ruff check .` 与 `ruff format --check .`：通过。
 - 真实产物冒烟（复制主仓库 `data/` 到 worktree，只读）：33 chunks 且索引连续唯一；图谱 701 节点 / 642 边；社区 3 层（134/141/145）；本地查询返回 10 个 chunk，来源包含 `bm25` 与 `graph_local`；GLOBAL level 1 预筛 60/141 个候选。
 - CLI 冒烟：`info` 显示 500/100 分块配置；`ingest` 输出 schema 为 `content/metadata/chunk_index`，metadata 不再重复 `chunk_index`。

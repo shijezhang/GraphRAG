@@ -32,6 +32,7 @@ graph:
 
 retrieval:
   dense:
+    enabled: false   # true = load/build the dense index and include it in LOCAL retrieval
     top_k: 10
   sparse:
     top_k: 10

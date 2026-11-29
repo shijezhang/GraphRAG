@@ -49,6 +49,46 @@ class TestDensePersistence:
         assert loaded.chunk_count == 2
         assert loaded.search("google")[0][0].content == "google"
 
+    def test_index_rejects_empty_chunks(self):
+        with pytest.raises(ValueError, match="empty chunks"):
+            _retriever().index([])
+
+    def test_load_rejects_same_count_different_chunks(self, tmp_path):
+        retriever = _retriever()
+        retriever.index(
+            [
+                Chunk(content="apple", metadata={"source": "a"}, chunk_index=0),
+                Chunk(content="google", metadata={"source": "g"}, chunk_index=1),
+            ]
+        )
+        retriever.save(tmp_path)
+        different = [
+            Chunk(content="banana", metadata={"source": "b"}, chunk_index=0),
+            Chunk(content="cherry", metadata={"source": "c"}, chunk_index=1),
+        ]
+
+        with pytest.raises(ValueError, match="different chunks"):
+            _retriever().load(tmp_path, expected_chunks=different)
+
+    def test_load_rejects_embedding_model_mismatch(self, tmp_path):
+        retriever = _retriever()
+        retriever.index([Chunk(content="apple", metadata={}, chunk_index=0)])
+        retriever.save(tmp_path)
+        other = DenseRetriever(EmbeddingConfig(model="other-model"), DenseRetrievalConfig(top_k=2))
+        other._model = _FakeModel()
+
+        with pytest.raises(ValueError, match="model"):
+            other.load(tmp_path)
+
+    def test_load_rejects_missing_metadata(self, tmp_path):
+        retriever = _retriever()
+        retriever.index([Chunk(content="apple", metadata={}, chunk_index=0)])
+        retriever.save(tmp_path)
+        (tmp_path / "dense_meta.json").unlink()
+
+        with pytest.raises(ValueError, match="dense_meta"):
+            _retriever().load(tmp_path)
+
     def test_load_rejects_index_chunk_count_mismatch(self, tmp_path):
         retriever = _retriever()
         retriever.index([Chunk(content="apple", metadata={}, chunk_index=0)])

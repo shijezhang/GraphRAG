@@ -81,7 +81,7 @@ class GraphGlobalRetriever:
         level: int | None = None,
         top_n: int | None = None,
     ) -> list[Community]:
-        level = self.config.community_level if level is None else level
+        level = self.config.community_level if level is None else max(0, level)
         top_n = self.config.prefilter_top_n if top_n is None else top_n
         index = self._bm25_indices.get(level)
         if index is None or len(communities) <= top_n:
@@ -97,7 +97,7 @@ class GraphGlobalRetriever:
             return "没有可用的社区摘要来回答此问题。"
 
         level = community_level if community_level is not None else self.config.community_level
-        if level >= len(self._communities):
+        if level < 0 or level >= len(self._communities):
             level = 0
 
         target_communities = self._communities[level]

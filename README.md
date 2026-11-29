@@ -121,7 +121,7 @@ bash scripts/build_pipeline.sh --source /path/to/docs
 bash scripts/build_pipeline.sh --skip-ingest          # 跳过分块，从图谱构建开始
 bash scripts/build_pipeline.sh --skip-ingest --skip-graph  # 只重跑社区摘要
 
-# 额外构建可选的 Dense 索引
+# 额外构建可选的 Dense 索引（之后将 retrieval.dense.enabled 设为 true）
 bash scripts/build_pipeline.sh --with-dense
 ```
 
@@ -178,6 +178,7 @@ graphrag build-dense
 | `embedding.device` | `cpu` | 可改为 `cuda` |
 | `chunking.chunk_size` | `500` | 每块最大 token 数 |
 | `chunking.chunk_overlap` | `100` | 块间重叠 token 数 |
+| `retrieval.dense.enabled` | `false` | 是否加载/构建 Dense 索引并加入 LOCAL 检索 |
 | `graph.community_algorithm` | `leiden` | 可选 `louvain` |
 | `graph.resolutions` | `[0.5, 1.0, 2.0, 4.0]` | 每层社区划分的分辨率；受 `max_community_levels` 截断 |
 | `graph.max_community_levels` | `3` | 层级社区最大层数 |
@@ -231,7 +232,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 16 个测试模块，136 个测试用例
+│   ├── unit/                  # 16 个测试模块，147 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）
@@ -282,7 +283,7 @@ python eval/run_eval.py
 - **评测集规模小**：仅 10 题，统计显著性有限，结论仅供参考
 - **全量重建**：不支持增量更新图谱，每次需从头运行索引流程
 - **实体去重**：基于字符串相似度（SequenceMatcher），字面不同但语义等价的实体可能无法合并
-- **Dense 检索为可选**：FAISS + bge-m3 在首次运行时需下载模型，默认关闭；可用 `build-dense` / `--with-dense` 持久化索引，`index_from_files(use_dense=True)` 会优先加载持久化索引。持久化的 `dense_chunks.json` 必须与 `chunks.json` 同序全量。
+- **Dense 检索为可选**：FAISS + bge-m3 在首次运行时需下载模型，默认关闭；可用 `build-dense` / `--with-dense` 持久化索引，再设置 `retrieval.dense.enabled: true` 让 CLI/UI 加载并参与 LOCAL 检索。索引会校验模型、维度与 chunks 指纹，不匹配时自动重建。
 - **单机部署**：当前架构不支持分布式图谱构建
 
 ---
