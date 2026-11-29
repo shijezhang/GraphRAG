@@ -66,7 +66,7 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 - LOCAL 路径并发执行 BM25 与 graph_local（`ThreadPoolExecutor(max_workers=2)`），可选加入 dense，然后 `fuse()` 融合。默认 RRF（`k=60`），因为 BM25 分数量级（几十）与图检索（0–1）不可直接比较；`max_score` 仅作备选。最终截断使用 `retrieval.fusion.top_k`，`retrieval.dense.top_k` 只控制 Dense 源自身的候选数。
 - GLOBAL 路径对 `retrieval.graph_global.community_level` 指定的社区层构建 BM25 索引，按 `prefilter_top_n`（默认 60）预筛，Map 阶段并发让 LLM 评估相关性并抽取要点，保留 relevance > `relevance_threshold`（默认 0.2）后取 `top_k`，最后 Reduce 一次生成完整答案。每个社区层各有自己的 BM25 索引，`search(..., community_level=N)` 会使用第 N 层的索引。它**返回最终答案字符串而不是 chunks**。社区预筛与 BM25 检索共用 `retrieval/tokenization.py::tokenize`，中文查询勿改回 `.split()`。
 - `ExpertAgent` 对 GLOBAL 结果直接使用 `global_answer`，对 LOCAL 取前 5 个片段（每个截断 500 字符）拼入 Prompt。回答末尾的 `📎 检索方式: ... | 类型: ...` 来源标注是 `app.py` 解析 UI 元数据的隐式契约，修改格式需同步改 `app.py`。
-- `app.py` 每请求用 `agent.history` 快照替换全局历史，规避多用户并发串历史；不要移除该逻辑。
+- `app.py` 用 `gr.State` 按浏览器会话保存 `list[Message]`，并传给 `agent.chat_stream(..., history=...)`；`ExpertAgent.history` 只服务 CLI。并发用户之间不共享对话记忆，不要改回替换全局 history 的写法。
 
 ## 跨模块不变量与约定
 
@@ -81,7 +81,7 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 
 ## 测试
 
-- 全部为离线单元测试（16 个模块、132 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
+- 全部为离线单元测试（16 个模块、136 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
 - `tests/unit/test_architecture.py` 用 AST 校验模块无环、分层方向、顶层包登记与组合根隔离；合法的包内 re-export 不会误报；新增跨层 import 会使 CI 失败（见 ADR-0001/ADR-0006）。
 - pytest 配置在 `pyproject.toml`：`testpaths=["tests"]`、`asyncio_mode="auto"`、`tests/*` 豁免 `SIM117`。
 - 测试依赖通过构造函数注入：`MockLLMClient` 从预置的 `responses` / `json_responses` 队列按调用顺序返回；`ExpertAgent` 可注入 `retriever`；构造 `Settings` 时用 `validate=False` 以跳过 API key 校验。
@@ -94,5 +94,5 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 
 - 不支持增量更新：每次索引需重建产物；实体去重仅基于字符串相似度，语义别名无法合并。
 - GLOBAL 路径的 BM25 预筛（top-60）和相关性阈值（0.2）为经验值，可能漏召回。
-- 待决策项：`QueryRouter` 的 LLM 路由模式与 `DenseRetriever.save/load` 无调用方；`app.py` 仍以全局 Agent + 每请求 history 快照处理并发。详见 `docs/governance/TASKS.md`。
+- 待决策项：目前无；原 D1–D5 已全部落地（GLOBAL 参数/层级、LLM 路由、Dense 持久化、按会话历史）。后续扩展见 `docs/governance/TASKS.md`。
 - 更详细的设计取舍与 P0/P1/P2 演进记录见 `docs/technical-report.md`（本地未跟踪文件）。

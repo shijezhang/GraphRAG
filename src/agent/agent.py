@@ -60,20 +60,20 @@ class ExpertAgent:
         self.retriever.index_from_files(chunks_path, graph_path, communities_path, use_dense)
         logger.info("Agent initialized with all retrieval indices")
 
-    def chat(self, query: str) -> str:
-        retrieval_result = self._start_turn(query)
+    def chat(self, query: str, history: list[Message] | None = None) -> str:
+        retrieval_result = self._start_turn(query, history)
 
         if retrieval_result.query_type == QueryType.GLOBAL and retrieval_result.global_answer:
             answer = retrieval_result.global_answer + self._build_source_note(retrieval_result)
         else:
-            answer = self._generate_local_answer(query, retrieval_result)
+            answer = self._generate_local_answer(query, retrieval_result, history)
 
-        self._finish_turn(answer, retrieval_result)
+        self._finish_turn(answer, retrieval_result, history)
         return answer
 
-    def chat_stream(self, query: str) -> Generator[str, None, None]:
+    def chat_stream(self, query: str, history: list[Message] | None = None) -> Generator[str, None, None]:
         """Stream the answer token by token. Yields text chunks as they arrive."""
-        retrieval_result = self._start_turn(query)
+        retrieval_result = self._start_turn(query, history)
         source_note = self._build_source_note(retrieval_result)
 
         if retrieval_result.query_type == QueryType.GLOBAL and retrieval_result.global_answer:
@@ -82,7 +82,7 @@ class ExpertAgent:
             yield from full_answer
         else:
             context = self._build_context(retrieval_result)
-            history_text = self._build_history()
+            history_text = self._build_history(history)
             system = AGENT_SYSTEM.format(history=history_text, context=context)
 
             collected = []
@@ -93,14 +93,23 @@ class ExpertAgent:
             yield source_note
             full_answer = "".join(collected) + source_note
 
-        self._finish_turn(full_answer, retrieval_result)
+        self._finish_turn(full_answer, retrieval_result, history)
 
-    def _start_turn(self, query: str) -> RetrievalResult:
-        self.history.append(Message(role="user", content=query))
+    def _resolve_history(self, history: list[Message] | None) -> list[Message]:
+        return self.history if history is None else history
+
+    def _start_turn(self, query: str, history: list[Message] | None = None) -> RetrievalResult:
+        self._resolve_history(history).append(Message(role="user", content=query))
         return self.retriever.search(query)
 
-    def _finish_turn(self, answer: str, result: RetrievalResult) -> None:
-        self.history.append(
+    def _finish_turn(
+        self,
+        answer: str,
+        result: RetrievalResult,
+        history: list[Message] | None = None,
+    ) -> None:
+        target = self._resolve_history(history)
+        target.append(
             Message(
                 role="assistant",
                 content=answer,
@@ -110,8 +119,8 @@ class ExpertAgent:
                 },
             )
         )
-        if len(self.history) > self.max_history * 2:
-            self.history = self.history[-self.max_history * 2 :]
+        if len(target) > self.max_history * 2:
+            del target[: -self.max_history * 2]
 
     def _build_source_note(self, result: RetrievalResult) -> str:
         if result.query_type == QueryType.GLOBAL:
@@ -119,9 +128,14 @@ class ExpertAgent:
         sources = {source for _, _, source in result.chunks}
         return f"\n\n---\n📎 检索方式: {', '.join(sources)} | 类型: {result.query_type.value}"
 
-    def _generate_local_answer(self, query: str, result: RetrievalResult) -> str:
+    def _generate_local_answer(
+        self,
+        query: str,
+        result: RetrievalResult,
+        history: list[Message] | None = None,
+    ) -> str:
         context = self._build_context(result)
-        history_text = self._build_history()
+        history_text = self._build_history(history)
 
         system = AGENT_SYSTEM.format(history=history_text, context=context)
         response = self.llm.chat(system, AGENT_USER.format(query=query))
@@ -139,15 +153,16 @@ class ExpertAgent:
             lines.append("")
         return "\n".join(lines)
 
-    def _build_history(self) -> str:
-        if not self.history:
+    def _build_history(self, history: list[Message] | None = None) -> str:
+        target = self._resolve_history(history)
+        if not target:
             return "（无历史对话）"
         lines = []
-        recent = self.history[-6:]
+        recent = target[-6:]
         for msg in recent:
             role = "用户" if msg.role == "user" else "助手"
             lines.append(f"{role}: {msg.content[:200]}")
         return "\n".join(lines)
 
-    def reset(self) -> None:
-        self.history.clear()
+    def reset(self, history: list[Message] | None = None) -> None:
+        self._resolve_history(history).clear()

@@ -120,3 +120,50 @@ class TestInitialize:
         agent.initialize()
 
         assert retriever.indexed is True
+
+
+class TestExternalHistory:
+    def test_chat_uses_external_history_without_touching_agent_history(self, settings_no_validate):
+        agent, _, _ = _agent(settings_no_validate, [_local_result()], ["answer"])
+        external = [Message(role="user", content="prior")]
+
+        answer = agent.chat("question", history=external)
+
+        assert [message.content for message in external] == ["prior", "question", answer]
+        assert agent.history == []
+
+    def test_chat_stream_uses_external_history(self, settings_no_validate):
+        agent, _, _ = _agent(settings_no_validate, [_local_result()], ["streamed"])
+        external: list[Message] = []
+
+        full = "".join(agent.chat_stream("question", history=external))
+
+        assert external[-1] == Message(
+            role="assistant",
+            content=full,
+            metadata={"query_type": "local", "routing_confidence": 0.4},
+        )
+        assert agent.history == []
+
+    def test_trimming_applies_to_external_history(self, settings_no_validate):
+        results = [_local_result() for _ in range(11)]
+        responses = [f"answer-{i}" for i in range(11)]
+        agent, _, _ = _agent(settings_no_validate, results, responses)
+        external: list[Message] = []
+
+        for i in range(11):
+            agent.chat(f"question-{i}", history=external)
+
+        assert len(external) == agent.max_history * 2
+        assert external[0] == Message(role="user", content="question-1")
+        assert agent.history == []
+
+    def test_reset_can_target_external_history(self, settings_no_validate):
+        agent, _, _ = _agent(settings_no_validate, [_local_result()], ["answer"])
+        external = [Message(role="user", content="prior")]
+        agent.chat("question", history=external)
+
+        agent.reset(history=external)
+
+        assert external == []
+        assert agent.history == []

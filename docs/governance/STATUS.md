@@ -78,12 +78,13 @@ Foundation: src.config   src.utils
 | B12 | pipeline 脚本去掉默认源/产物路径字面量 | `bash -n`、`--help`、dry run 通过；119 passed | `99352b6` |
 | B13 | D1+D4：GLOBAL 预筛/阈值配置化 + 每层独立索引 | 123 passed；ruff clean | `838280e` |
 | B14 | D2：LLM 路由模式配置接线 | 127 passed；ruff clean | `b117c90` |
-| B15 | D3：Dense 索引持久化 + build-dense/--with-dense | 132 passed；ruff clean | 待提交 |
+| B15 | D3：Dense 索引持久化 + build-dense/--with-dense | 132 passed；ruff clean | `015d03f` |
+| B16 | D5：Gradio 按会话隔离历史 + Agent 外部 history | 136 passed；ruff clean；app.py 语法校验 | 待提交 |
 
 ## 验证证据
 
-- `pytest tests/ -q`：132 passed（16 个测试模块）。
+- `pytest tests/ -q`：136 passed（16 个测试模块）。
 - `ruff check .` 与 `ruff format --check .`：通过。
-- 真实产物冒烟（复制主仓库 `data/` 到 worktree，只读）：33 chunks 且索引连续唯一；图谱 701 节点 / 642 边；社区 3 层（134/141/145）；本地查询返回 10 个 chunk，来源包含 `bm25` 与 `graph_local`。
+- 真实产物冒烟（复制主仓库 `data/` 到 worktree，只读）：33 chunks 且索引连续唯一；图谱 701 节点 / 642 边；社区 3 层（134/141/145）；本地查询返回 10 个 chunk，来源包含 `bm25` 与 `graph_local`；GLOBAL level 1 预筛 60/141 个候选。
 - CLI 冒烟：`info` 显示 500/100 分块配置；`ingest` 输出 schema 为 `content/metadata/chunk_index`，metadata 不再重复 `chunk_index`。
 - 可编辑安装：`uv pip install -e . --no-deps` 后 `import src` 与 `python -m src.main --help` 正常。
