@@ -143,6 +143,7 @@ class RouterConfig(BaseModel):
 class FusionConfig(BaseModel):
     strategy: Literal["rrf", "max_score"] = "rrf"
     rrf_k: int = 60  # RRF constant: score = 1/(k + rank)
+    top_k: int = 10  # Number of fused chunks returned for LOCAL queries
 
 
 class RetrievalConfig(BaseModel):

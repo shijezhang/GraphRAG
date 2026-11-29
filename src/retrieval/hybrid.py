@@ -122,7 +122,7 @@ class HybridRetriever:
             hits_by_source["dense"] = self.dense.search(query)
 
         fused_chunks = fuse(hits_by_source, self.settings.retrieval.fusion)
-        top_k = self.settings.retrieval.dense.top_k
+        top_k = self.settings.retrieval.fusion.top_k
         return RetrievalResult(
             query=query,
             query_type=QueryType.LOCAL,

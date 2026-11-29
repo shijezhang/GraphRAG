@@ -52,6 +52,7 @@ retrieval:
   fusion:
     strategy: rrf      # "rrf" (Reciprocal Rank Fusion) or "max_score"
     rrf_k: 60          # RRF constant: score = 1/(k + rank). Higher k → less rank-sensitive
+    top_k: 10          # Number of fused chunks returned for LOCAL queries
 
 paths:
   raw_data: data/raw
