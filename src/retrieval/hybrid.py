@@ -7,6 +7,7 @@ from pathlib import Path
 
 from src.config import Settings
 from src.document.chunker import Chunk
+from src.extraction.llm_client import create_llm_client
 from src.graph.builder import GraphBuilder
 from src.retrieval.dense import DenseRetriever
 from src.retrieval.fusion import fuse
@@ -30,10 +31,22 @@ class RetrievalResult:
 class HybridRetriever:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.router = QueryRouter(settings.llm, use_llm=False, router_config=settings.retrieval.router)
+        router_llm = (
+            create_llm_client(settings.llm, settings.paths.llm_cache_dir) if settings.retrieval.router.use_llm else None
+        )
+        self.router = QueryRouter(
+            settings.llm,
+            use_llm=settings.retrieval.router.use_llm,
+            router_config=settings.retrieval.router,
+            llm=router_llm,
+        )
         self.sparse = SparseRetriever(settings.retrieval.sparse)
         self.graph_local = GraphLocalRetriever(settings.retrieval.graph_local)
-        self.graph_global = GraphGlobalRetriever(settings.retrieval.graph_global, settings.llm)
+        self.graph_global = GraphGlobalRetriever(
+            settings.retrieval.graph_global,
+            settings.llm,
+            llm=create_llm_client(settings.llm, settings.paths.llm_cache_dir),
+        )
         self._dense: DenseRetriever | None = None
         self._indexed = False
 
@@ -45,11 +58,14 @@ class HybridRetriever:
 
     def index_from_files(
         self,
-        chunks_path: str | Path = "data/processed/chunks.json",
-        graph_path: str | Path = "data/graphs/knowledge_graph.json",
-        communities_path: str | Path = "data/graphs/communities.json",
+        chunks_path: str | Path | None = None,
+        graph_path: str | Path | None = None,
+        communities_path: str | Path | None = None,
         use_dense: bool = False,
     ) -> None:
+        chunks_path = chunks_path or self.settings.paths.chunks_file
+        graph_path = graph_path or self.settings.paths.graph_file
+        communities_path = communities_path or self.settings.paths.communities_file
         chunks = self._load_chunks(chunks_path)
 
         self.sparse.index(chunks)
@@ -65,8 +81,18 @@ class HybridRetriever:
             logger.info("Graph global index ready")
 
         if use_dense:
-            self.dense.index(chunks)
-            logger.info("Dense index ready")
+            dense_dir = self.settings.paths.dense_dir
+            if (dense_dir / "dense.index").exists():
+                try:
+                    self.dense.load(dense_dir, expected_chunks=chunks)
+                except Exception as e:
+                    logger.warning(f"Failed to load dense index from {dense_dir}: {e}; rebuilding")
+                    self.dense.index(chunks)
+                else:
+                    logger.info(f"Dense index loaded from {dense_dir}")
+            else:
+                self.dense.index(chunks)
+                logger.info("Dense index ready")
 
         self._indexed = True
 
@@ -114,7 +140,7 @@ class HybridRetriever:
             hits_by_source["dense"] = self.dense.search(query)
 
         fused_chunks = fuse(hits_by_source, self.settings.retrieval.fusion)
-        top_k = self.settings.retrieval.dense.top_k
+        top_k = self.settings.retrieval.fusion.top_k
         return RetrievalResult(
             query=query,
             query_type=QueryType.LOCAL,

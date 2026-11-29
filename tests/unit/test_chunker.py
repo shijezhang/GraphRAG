@@ -28,9 +28,8 @@ class TestChunkLoadFromJson:
             Chunk(content="hello world", metadata={"source": "test.txt"}, chunk_index=0),
             Chunk(content="foo bar", metadata={}, chunk_index=1),
         ]
-        data = [{"content": c.content, "metadata": c.metadata, "chunk_index": c.chunk_index} for c in chunks]
         p = tmp_path / "chunks.json"
-        p.write_text(json.dumps(data), encoding="utf-8")
+        Chunk.save_to_json(chunks, p)
 
         loaded = Chunk.load_from_json(p)
         assert len(loaded) == 2
@@ -47,8 +46,37 @@ class TestChunkLoadFromJson:
         assert loaded[0].chunk_index == 0
         assert loaded[1].chunk_index == 1
 
+    def test_load_normalizes_duplicate_stored_indices(self, tmp_path):
+        """Old artifacts reset chunk_index per document; file order is authoritative."""
+        data = [
+            {"content": "doc1-a", "metadata": {"source": "doc1"}, "chunk_index": 0},
+            {"content": "doc1-b", "metadata": {"source": "doc1"}, "chunk_index": 1},
+            {"content": "doc2-a", "metadata": {"source": "doc2"}, "chunk_index": 0},
+            {"content": "doc2-b", "metadata": {"source": "doc2"}, "chunk_index": 1},
+        ]
+        p = tmp_path / "chunks.json"
+        p.write_text(json.dumps(data), encoding="utf-8")
+
+        loaded = Chunk.load_from_json(p)
+        assert [c.chunk_index for c in loaded] == [0, 1, 2, 3]
+
 
 class TestRecursiveChunker:
+    def test_multi_document_indices_are_corpus_global(self):
+        config = ChunkingConfig(chunk_size=20, chunk_overlap=0)
+        chunker = RecursiveChunker(config)
+        from src.document.loader import Document
+
+        docs = [
+            Document(content="word " * 100, metadata={"source": "doc1"}),
+            Document(content="word " * 100, metadata={"source": "doc2"}),
+        ]
+        chunks = chunker.chunk_documents(docs)
+
+        assert len(chunks) > 2
+        assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+        assert all("chunk_index" not in c.metadata for c in chunks)
+
     def test_short_doc_produces_single_chunk(self):
         config = ChunkingConfig(chunk_size=500, chunk_overlap=0)
         chunker = RecursiveChunker(config)
@@ -99,7 +127,5 @@ class TestRecursiveChunker:
         overlap = chunker._get_overlap(cjk_text)
         assert overlap != ""
         # Overlap token count must not exceed the budget significantly
-        from src.document.chunker import _estimate_tokens
-
         tokens = _estimate_tokens(overlap)
         assert tokens <= config.chunk_overlap + 2  # +2 for per-char rounding

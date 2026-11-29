@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,7 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from src.config import get_settings
-from src.document.chunker import RecursiveChunker
+from src.document.chunker import Chunk, RecursiveChunker
 from src.document.loader import load_documents
 
 if TYPE_CHECKING:
@@ -22,26 +21,24 @@ console = Console()
 
 @app.command()
 def ingest(
-    source: str = typer.Argument(..., help="文档路径（文件或目录）"),
+    source: str = typer.Argument("", help="文档路径（文件或目录，默认读取配置 paths.raw_data）"),
     config: str = typer.Option("configs/default.yaml", help="配置文件路径"),
-    output: str = typer.Option("data/processed/chunks.json", help="输出路径"),
+    output: str = typer.Option("", help="输出路径（默认读取配置）"),
 ):
     """加载文档并分块，输出 chunks 到 JSON 文件"""
     settings = get_settings(config)
+    source_path = source or str(settings.paths.raw_data)
 
-    console.print(f"[bold]Loading documents from:[/bold] {source}")
-    documents = load_documents(source)
+    console.print(f"[bold]Loading documents from:[/bold] {source_path}")
+    documents = load_documents(source_path)
     console.print(f"  Loaded {len(documents)} document(s)")
 
     chunker = RecursiveChunker(settings.chunking)
     chunks = chunker.chunk_documents(documents)
     console.print(f"  Generated {len(chunks)} chunk(s)")
 
-    output_path = Path(output)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    chunk_data = [{"content": c.content, "metadata": c.metadata, "chunk_index": c.chunk_index} for c in chunks]
-    output_path.write_text(json.dumps(chunk_data, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_path = Path(output or str(settings.paths.chunks_file))
+    Chunk.save_to_json(chunks, output_path)
     console.print(f"[green]Saved to {output_path}[/green]")
 
     table = Table(title="Chunk Statistics")
@@ -64,8 +61,8 @@ def build_graph(
     """从 chunks 中抽取实体/关系并构建知识图谱"""
     import logging
 
-    from src.document.chunker import Chunk
     from src.extraction.entity_extractor import EntityRelationExtractor
+    from src.extraction.llm_client import create_llm_client
     from src.graph.builder import GraphBuilder
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -79,7 +76,10 @@ def build_graph(
     console.print(f"  Loaded {len(chunks)} chunk(s)")
 
     console.print("[bold]Extracting entities and relations...[/bold]")
-    extractor = EntityRelationExtractor(settings.llm)
+    extractor = EntityRelationExtractor(
+        settings.llm,
+        llm=create_llm_client(settings.llm, settings.paths.llm_cache_dir),
+    )
     result = extractor.extract_from_chunks(chunks)
     console.print(f"  Extracted {len(result.entities)} entities, {len(result.relations)} relations")
 
@@ -111,8 +111,9 @@ def build_communities(
     """在知识图谱上运行社区发现并生成层级摘要"""
     import logging
 
+    from src.extraction.llm_client import create_llm_client
     from src.graph.builder import GraphBuilder
-    from src.graph.community import CommunityDetector
+    from src.graph.community import CommunityDetector, save_community_hierarchy
     from src.graph.summarizer import CommunitySummarizer
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -130,17 +131,21 @@ def build_communities(
     detector = CommunityDetector(
         algorithm=settings.graph.community_algorithm,
         max_levels=settings.graph.max_community_levels,
+        resolutions=settings.graph.resolutions,
     )
     hierarchy = detector.detect(graph)
 
     summarizer = None
     if summarize and hierarchy:
         console.print("[bold]Generating community summaries...[/bold]")
-        summarizer = CommunitySummarizer(settings.llm)
+        summarizer = CommunitySummarizer(
+            settings.llm,
+            llm=create_llm_client(settings.llm, settings.paths.llm_cache_dir),
+        )
         for level_communities in hierarchy:
             summarizer.summarize_communities(level_communities, graph)
 
-    _save_communities(hierarchy, output_path)
+    save_community_hierarchy(hierarchy, output_path)
     console.print(f"[green]Communities saved to {output_path}[/green]")
 
     table = Table(title="Community Hierarchy")
@@ -171,25 +176,41 @@ def _print_llm_stats(stats: LLMStats) -> None:
     console.print(table)
 
 
-def _save_communities(hierarchy: list, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = []
-    for level_communities in hierarchy:
-        level_data = []
-        for c in level_communities:
-            level_data.append(
-                {
-                    "id": c.id,
-                    "level": c.level,
-                    "node_keys": c.node_keys,
-                    "title": c.title,
-                    "summary": c.summary,
-                    "key_findings": c.key_findings,
-                    "importance_score": c.importance_score,
-                }
-            )
-        data.append(level_data)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+@app.command()
+def build_dense(
+    chunks_file: str = typer.Argument("", help="chunks JSON 文件路径（默认读取配置）"),
+    config: str = typer.Option("configs/default.yaml", help="配置文件路径"),
+    output: str = typer.Option("", help="输出目录（默认读取配置 paths.dense_dir）"),
+):
+    """构建并持久化 FAISS 稠密索引（需要 embedding 依赖）"""
+    import logging
+
+    from src.retrieval.dense import DenseRetriever
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    settings = get_settings(config)
+
+    chunks_path = chunks_file or str(settings.paths.chunks_file)
+    output_dir = Path(output or str(settings.paths.dense_dir))
+
+    console.print(f"[bold]Loading chunks from:[/bold] {chunks_path}")
+    chunks = Chunk.load_from_json(chunks_path)
+    console.print(f"  Loaded {len(chunks)} chunk(s)")
+    if not chunks:
+        console.print("[red]No chunks found; run `graphrag ingest` first.[/red]")
+        raise typer.Exit(1)
+
+    console.print("[bold]Building dense index...[/bold]")
+    retriever = DenseRetriever(settings.embedding, settings.retrieval.dense)
+    retriever.index(chunks)
+    retriever.save(output_dir)
+    console.print(f"[green]Dense index saved to {output_dir}[/green]")
+
+    table = Table(title="Dense Index Statistics")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="magenta")
+    table.add_row("Chunks", str(retriever.chunk_count))
+    console.print(table)
 
 
 @app.command()

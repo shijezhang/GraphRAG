@@ -50,29 +50,3 @@ ENTITY_EXTRACTION_USER = """请从以下文本中抽取所有实体和关系：
 ---
 
 请严格按照 JSON 格式输出。"""
-
-
-ENTITY_MERGE_SYSTEM = """你是一个实体消歧助手。给定两个实体的信息，判断它们是否指代同一个实体。
-
-输出格式：
-```json
-{
-  "is_same": true/false,
-  "merged_name": "合并后的标准名称（如果是同一实体）",
-  "reason": "判断理由"
-}
-```"""
-
-ENTITY_MERGE_USER = """请判断以下两个实体是否指代同一个实体：
-
-实体A：
-- 名称：{name_a}
-- 类型：{type_a}
-- 描述：{desc_a}
-
-实体B：
-- 名称：{name_b}
-- 类型：{type_b}
-- 描述：{desc_b}
-
-请输出 JSON 格式的判断结果。"""

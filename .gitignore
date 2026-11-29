@@ -13,6 +13,12 @@ build/
 # Environment
 .env
 .env.local
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
 
 # Data and cache
 data/

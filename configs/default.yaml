@@ -26,11 +26,13 @@ chunking:
 
 graph:
   community_algorithm: leiden
-  resolution: 1.0
+  # One partition is produced per resolution; max_community_levels caps how many run.
+  resolutions: [0.5, 1.0, 2.0, 4.0]
   max_community_levels: 3
 
 retrieval:
   dense:
+    enabled: false   # true = load/build the dense index and include it in LOCAL retrieval
     top_k: 10
   sparse:
     top_k: 10
@@ -40,17 +42,21 @@ retrieval:
   graph_global:
     community_level: 1
     top_k: 5
+    prefilter_top_n: 60   # BM25 pre-filter candidates before the Map phase
+    relevance_threshold: 0.2  # Drop Map-phase communities below this relevance
   router:
     # Keywords that trigger GLOBAL routing (comprehensive/aggregate queries)
     # Extend this list for domain-specific terms (e.g., medical, legal)
     # global_keywords: [...]  # defaults to built-in list in config.py
     # local_patterns: [...]   # defaults to ["什么是", "是什么", "what is", "who is"]
+    use_llm: false             # true = ask the LLM to classify LOCAL/GLOBAL; false = keyword heuristic
     keyword_score: 0.3         # score increment per matched global keyword
     global_threshold: 0.5      # score >= threshold routes to GLOBAL
     local_pattern_penalty: 0.2 # score decrement for "what is X" patterns when no global keywords
   fusion:
     strategy: rrf      # "rrf" (Reciprocal Rank Fusion) or "max_score"
     rrf_k: 60          # RRF constant: score = 1/(k + rank). Higher k → less rank-sensitive
+    top_k: 10          # Number of fused chunks returned for LOCAL queries
 
 paths:
   raw_data: data/raw

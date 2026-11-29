@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -9,7 +8,8 @@ from rank_bm25 import BM25Okapi
 
 from src.config import GraphGlobalConfig, LLMConfig
 from src.extraction.llm_client import LLMClientProtocol, create_llm_client
-from src.graph.community import Community
+from src.graph.community import Community, load_community_hierarchy
+from src.retrieval.tokenization import tokenize
 
 logger = logging.getLogger(__name__)
 
@@ -59,35 +59,45 @@ class GraphGlobalRetriever:
         self.config = global_config
         self.llm = llm or create_llm_client(llm_config)
         self._communities: list[list[Community]] = []
-        self._bm25_index: BM25Okapi | None = None
-        self._bm25_communities: list[Community] = []
+        self._bm25_indices: dict[int, BM25Okapi | None] = {}
 
     def index(self, communities: list[list[Community]]) -> None:
         self._communities = communities
-        self._build_bm25_index()
+        self._build_bm25_indices()
 
-    def _build_bm25_index(self) -> None:
-        if not self._communities:
-            return
-        level = min(self.config.community_level, len(self._communities) - 1)
-        self._bm25_communities = self._communities[level]
-        corpus = [
-            (c.title + " " + c.summary + " " + " ".join(c.key_findings)).lower().split() for c in self._bm25_communities
-        ]
-        self._bm25_index = BM25Okapi(corpus)
+    def _build_bm25_indices(self) -> None:
+        self._bm25_indices = {}
+        for level, communities in enumerate(self._communities):
+            if not communities:
+                self._bm25_indices[level] = None
+                continue
+            corpus = [tokenize(c.title + " " + c.summary + " " + " ".join(c.key_findings)) for c in communities]
+            self._bm25_indices[level] = BM25Okapi(corpus)
 
-    def _prefilter_communities(self, query: str, communities: list[Community], top_n: int = 60) -> list[Community]:
-        if self._bm25_index is None or len(communities) <= top_n:
+    def _prefilter_communities(
+        self,
+        query: str,
+        communities: list[Community],
+        level: int | None = None,
+        top_n: int | None = None,
+    ) -> list[Community]:
+        level = self.config.community_level if level is None else max(0, level)
+        top_n = self.config.prefilter_top_n if top_n is None else top_n
+        index = self._bm25_indices.get(level)
+        if index is None or len(communities) <= top_n:
             return communities
-        tokens = query.lower().split()
-        scores = self._bm25_index.get_scores(tokens)
+        tokens = tokenize(query)
+        scores = index.get_scores(tokens)
         indexed = sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
         top_indices = {i for i, _ in indexed[:top_n]}
         return [c for i, c in enumerate(communities) if i in top_indices]
 
     def search(self, query: str, community_level: int | None = None) -> str:
+        if not self._communities:
+            return "没有可用的社区摘要来回答此问题。"
+
         level = community_level if community_level is not None else self.config.community_level
-        if level >= len(self._communities):
+        if level < 0 or level >= len(self._communities):
             level = 0
 
         target_communities = self._communities[level]
@@ -95,14 +105,14 @@ class GraphGlobalRetriever:
             return "没有可用的社区摘要来回答此问题。"
 
         # BM25 pre-filter to reduce LLM calls
-        filtered = self._prefilter_communities(query, target_communities)
+        filtered = self._prefilter_communities(query, target_communities, level=level)
         logger.info(f"Map phase: {len(filtered)}/{len(target_communities)} communities after BM25 pre-filter")
 
         # Map phase: score each community's relevance (concurrent)
         mapped = self._map_phase(query, filtered)
 
         # Filter by relevance and take top-k
-        mapped = [(c, data) for c, data in mapped if data["relevance"] > 0.2]
+        mapped = [(c, data) for c, data in mapped if data["relevance"] > self.config.relevance_threshold]
         mapped.sort(key=lambda x: x[1]["relevance"], reverse=True)
         mapped = mapped[: self.config.top_k]
 
@@ -149,22 +159,5 @@ class GraphGlobalRetriever:
         return self.llm.chat(REDUCE_SYSTEM, user_prompt)
 
     def load_communities(self, path: str | Path) -> None:
-        path = Path(path)
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        self._communities = []
-        for level_data in raw:
-            communities = []
-            for c in level_data:
-                communities.append(
-                    Community(
-                        id=c["id"],
-                        level=c["level"],
-                        node_keys=c.get("node_keys", []),
-                        title=c.get("title", ""),
-                        summary=c.get("summary", ""),
-                        key_findings=c.get("key_findings", []),
-                        importance_score=c.get("importance_score", 0.0),
-                    )
-                )
-            self._communities.append(communities)
-        self._build_bm25_index()
+        self._communities = load_community_hierarchy(path)
+        self._build_bm25_indices()

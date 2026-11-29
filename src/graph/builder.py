@@ -15,7 +15,6 @@ logger = logging.getLogger(__name__)
 class GraphBuilder:
     def __init__(self):
         self.graph = nx.Graph()
-        self._entity_registry: dict[str, Entity] = {}
 
     def build_from_extraction(self, result: ExtractionResult, deduplicate: bool = True) -> nx.Graph:
         if deduplicate:

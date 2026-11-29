@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from src.config import ChunkingConfig, Settings
 from src.document.chunker import Chunk, RecursiveChunker
+
+CONFIG_PATH = Path(__file__).resolve().parents[1] / "configs/default.yaml"
 
 
 @pytest.fixture
@@ -29,4 +33,4 @@ def sample_chunks():
 
 @pytest.fixture
 def settings_no_validate():
-    return Settings.from_yaml("configs/default.yaml", validate=False)
+    return Settings.from_yaml(CONFIG_PATH, validate=False)

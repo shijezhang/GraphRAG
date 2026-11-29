@@ -17,7 +17,7 @@
     │
     ▼
 RecursiveChunker
-  tiktoken 令牌计数，支持 CJK 字符级 overlap
+  字符类型启发式估算 token 数，支持 CJK 字符级 overlap
     │
     ▼
 EntityRelationExtractor                    LLM 并发抽取 (ThreadPoolExecutor, concurrency=8)
@@ -42,7 +42,7 @@ SparseRetriever                            BM25，CJK 字符级分词
 
 DenseRetriever (可选)
   BAAI/bge-m3 (sentence-transformers) + FAISS IndexFlatIP
-  → dense.index
+  → data/processed/dense/（build-dense / --with-dense，默认关闭）
 ```
 
 ### 在线检索阶段
@@ -120,6 +120,9 @@ bash scripts/build_pipeline.sh --source /path/to/docs
 # 增量重建（跳过已完成步骤）
 bash scripts/build_pipeline.sh --skip-ingest          # 跳过分块，从图谱构建开始
 bash scripts/build_pipeline.sh --skip-ingest --skip-graph  # 只重跑社区摘要
+
+# 额外构建可选的 Dense 索引（之后将 retrieval.dense.enabled 设为 true）
+bash scripts/build_pipeline.sh --with-dense
 ```
 
 构建产物：
@@ -129,6 +132,7 @@ bash scripts/build_pipeline.sh --skip-ingest --skip-graph  # 只重跑社区摘�
 | `data/processed/chunks.json` | 分块后的文档片段 |
 | `data/graphs/knowledge_graph.json` | 知识图谱（实体 + 关系） |
 | `data/graphs/communities.json` | 社区层级结构与 LLM 摘要 |
+| `data/processed/dense/` | 可选：FAISS 索引与对应 chunks（`build-dense` / `--with-dense`） |
 
 ### 5. 启动 Web UI
 
@@ -148,10 +152,11 @@ graphrag chat
 # 查看当前配置
 graphrag info
 
-# 分步执行索引流程
+# 分步执行索引流程（ingest 省略路径时使用 paths.raw_data）
 graphrag ingest data/raw/
 graphrag build-graph
 graphrag build-communities
+graphrag build-dense
 ```
 
 所有子命令均接受 `--config path/to/config.yaml` 参数以覆盖默认配置路径。
@@ -173,11 +178,19 @@ graphrag build-communities
 | `embedding.device` | `cpu` | 可改为 `cuda` |
 | `chunking.chunk_size` | `500` | 每块最大 token 数 |
 | `chunking.chunk_overlap` | `100` | 块间重叠 token 数 |
+| `retrieval.dense.enabled` | `false` | 是否加载/构建 Dense 索引并加入 LOCAL 检索 |
 | `graph.community_algorithm` | `leiden` | 可选 `louvain` |
+| `graph.resolutions` | `[0.5, 1.0, 2.0, 4.0]` | 每层社区划分的分辨率；受 `max_community_levels` 截断 |
 | `graph.max_community_levels` | `3` | 层级社区最大层数 |
 | `retrieval.fusion.strategy` | `rrf` | 融合策略：`rrf` 或 `max_score` |
 | `retrieval.fusion.rrf_k` | `60` | RRF 常数，越大越不敏感于排名 |
+| `retrieval.fusion.top_k` | `10` | LOCAL 查询融合后返回的 chunk 数 |
+| `retrieval.graph_global.community_level` | `1` | 全局检索使用的社区层级 |
+| `retrieval.graph_global.top_k` | `5` | Reduce 阶段使用的社区数上限 |
+| `retrieval.graph_global.prefilter_top_n` | `60` | Map 前 BM25 预筛候选数 |
+| `retrieval.graph_global.relevance_threshold` | `0.2` | Map 结果相关性阈值 |
 | `retrieval.router.global_threshold` | `0.5` | 路由到 GLOBAL 的最低得分 |
+| `retrieval.router.use_llm` | `false` | 使用 LLM 二分类替代关键词启发式（每查询多一次调用） |
 | `server.host` | `127.0.0.1` | Web UI 绑定地址 |
 | `server.port` | `7860` | Web UI 端口 |
 | `server.auth_username` | `null` | Basic Auth 用户名（可选） |
@@ -193,7 +206,7 @@ graphRAG/
 ├── src/
 │   ├── document/
 │   │   ├── loader.py          # PDF / TXT / MD 文档加载
-│   │   └── chunker.py         # RecursiveChunker，tiktoken 令牌计数，CJK overlap
+│   │   └── chunker.py         # RecursiveChunker，启发式 token 估算，CJK overlap
 │   ├── extraction/
 │   │   ├── llm_client.py      # LLMClientProtocol, LLMClient, LLMStats, create_llm_client()
 │   │   ├── entity_extractor.py
@@ -219,7 +232,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 11 个测试模块，75 个测试用例
+│   ├── unit/                  # 16 个测试模块，147 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）
@@ -270,7 +283,7 @@ python eval/run_eval.py
 - **评测集规模小**：仅 10 题，统计显著性有限，结论仅供参考
 - **全量重建**：不支持增量更新图谱，每次需从头运行索引流程
 - **实体去重**：基于字符串相似度（SequenceMatcher），字面不同但语义等价的实体可能无法合并
-- **Dense 检索为可选**：FAISS + bge-m3 在首次运行时需下载模型，默认关闭，需在 `index_from_files(use_dense=True)` 显式启用
+- **Dense 检索为可选**：FAISS + bge-m3 在首次运行时需下载模型，默认关闭；可用 `build-dense` / `--with-dense` 持久化索引，再设置 `retrieval.dense.enabled: true` 让 CLI/UI 加载并参与 LOCAL 检索。索引会校验模型、维度与 chunks 指纹，不匹配时自动重建。
 - **单机部署**：当前架构不支持分布式图谱构建
 
 ---

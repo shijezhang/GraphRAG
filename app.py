@@ -46,10 +46,10 @@ def initialize_agent():
     logger.info("Agent ready")
 
 
-def reset_fn():
+def reset_fn(agent_history):
     if agent:
-        agent.reset()
-    return [], "", "—", "—", "—", "—"
+        agent.reset(history=agent_history)
+    return [], "", "—", "—", "—", "—", []
 
 
 EXAMPLE_QUESTIONS = [
@@ -133,32 +133,30 @@ def create_app() -> gr.Blocks:
 
                 clear_btn = gr.Button("🗑️ 清空对话", variant="secondary")
 
-        # State for metadata
+        # State for metadata and per-session agent memory
         meta_state = gr.State({})
+        agent_history_state = gr.State([])
 
-        def respond(message: str, chat_history: list, meta: dict):
+        def respond(message: str, chat_history: list, meta: dict, agent_history: list):
             if not message.strip() or agent is None:
-                yield "", chat_history, meta, "—", "—", "—", "—"
+                yield "", chat_history, meta, agent_history, "—", "—", "—", "—"
                 return
 
             t0 = time.time()
             chat_history = chat_history + [[message, ""]]
-            yield "", chat_history, meta, "处理中...", "检索中...", "—", "—"
-
-            # Stream response — use a fresh per-request history snapshot to avoid
-            # the global agent.history being corrupted across concurrent users.
-            per_request_history = list(agent.history)
-            agent.history = per_request_history
+            yield "", chat_history, meta, agent_history, "处理中...", "检索中...", "—", "—"
 
             full_response = ""
             query_type = "—"
             retrieval_src = "—"
             confidence = "—"
 
-            for token in agent.chat_stream(message):
+            # History lives in gr.State (per browser session), so concurrent
+            # users never share or overwrite each other's conversation memory.
+            for token in agent.chat_stream(message, history=agent_history):
                 full_response += token
                 chat_history[-1][1] = full_response
-                yield "", chat_history, meta, "处理中...", "检索中...", "—", "—"
+                yield "", chat_history, meta, agent_history, "处理中...", "检索中...", "—", "—"
 
             # Extract metadata from source note in response
             latency = f"{(time.time() - t0) * 1000:.0f} ms"
@@ -170,27 +168,46 @@ def create_app() -> gr.Blocks:
                     if len(parts) > 1:
                         query_type = parts[1].replace("类型:", "").strip()
 
-            # Get routing confidence from agent history
-            if agent.history and agent.history[-1].metadata:
-                conf = agent.history[-1].metadata.get("routing_confidence", None)
+            # Get routing confidence from this session's last assistant message
+            if agent_history and agent_history[-1].metadata:
+                conf = agent_history[-1].metadata.get("routing_confidence", None)
                 if conf is not None:
                     confidence = f"{conf:.2f}"
 
-            yield "", chat_history, meta, query_type, retrieval_src, latency, confidence
+            yield "", chat_history, meta, agent_history, query_type, retrieval_src, latency, confidence
 
         msg.submit(
             respond,
-            inputs=[msg, chatbot, meta_state],
-            outputs=[msg, chatbot, meta_state, query_type_box, retrieval_src_box, latency_box, confidence_box],
+            inputs=[msg, chatbot, meta_state, agent_history_state],
+            outputs=[
+                msg,
+                chatbot,
+                meta_state,
+                agent_history_state,
+                query_type_box,
+                retrieval_src_box,
+                latency_box,
+                confidence_box,
+            ],
         )
         submit_btn.click(
             respond,
-            inputs=[msg, chatbot, meta_state],
-            outputs=[msg, chatbot, meta_state, query_type_box, retrieval_src_box, latency_box, confidence_box],
+            inputs=[msg, chatbot, meta_state, agent_history_state],
+            outputs=[
+                msg,
+                chatbot,
+                meta_state,
+                agent_history_state,
+                query_type_box,
+                retrieval_src_box,
+                latency_box,
+                confidence_box,
+            ],
         )
         clear_btn.click(
             reset_fn,
-            outputs=[chatbot, msg, query_type_box, retrieval_src_box, latency_box, confidence_box],
+            inputs=[agent_history_state],
+            outputs=[chatbot, msg, query_type_box, retrieval_src_box, latency_box, confidence_box, agent_history_state],
         )
 
     return app

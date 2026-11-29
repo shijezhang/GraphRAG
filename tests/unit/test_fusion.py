@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from src.config import FusionConfig
@@ -68,6 +70,27 @@ class TestRRFFusion:
         assert ranked_idx == [2, 1, 0]
         scores = [s for _, s, _ in result]
         assert scores == sorted(scores, reverse=True)
+
+    def test_does_not_merge_chunks_from_different_documents(self, tmp_path):
+        """Regression: per-document chunk_index resets used to collide in fusion."""
+        artifact = [
+            {"content": "doc1-a", "metadata": {"source": "doc1"}, "chunk_index": 0},
+            {"content": "doc1-b", "metadata": {"source": "doc1"}, "chunk_index": 1},
+            {"content": "doc2-a", "metadata": {"source": "doc2"}, "chunk_index": 0},
+            {"content": "doc2-b", "metadata": {"source": "doc2"}, "chunk_index": 1},
+        ]
+        path = tmp_path / "chunks.json"
+        path.write_text(json.dumps(artifact), encoding="utf-8")
+        loaded = Chunk.load_from_json(path)
+
+        hits = {
+            "bm25": [(loaded[0], 20.0), (loaded[1], 10.0)],
+            "graph_local": [(loaded[2], 0.9), (loaded[3], 0.8)],
+        }
+        result = fuse(hits, FusionConfig(strategy="rrf", rrf_k=60))
+
+        assert len(result) == 4
+        assert {chunk.content for chunk, _, _ in result} == {"doc1-a", "doc1-b", "doc2-a", "doc2-b"}
 
 
 class TestMaxScoreFusion:
