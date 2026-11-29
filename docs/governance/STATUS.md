@@ -76,10 +76,11 @@ Foundation: src.config   src.utils
 | B10 | 融合 top-k 归属修正 + GraphLocal 行为基线 | 115 passed；ruff clean；smoke OK | `6da8e74` |
 | B11 | 复核修复：AST 自环假阳性 + 守卫边界补强 | 119 passed；ruff clean；smoke OK | `ff66f5b` |
 | B12 | pipeline 脚本去掉默认源/产物路径字面量 | `bash -n`、`--help`、dry run 通过；119 passed | `99352b6` |
+| B13 | D1+D4：GLOBAL 预筛/阈值配置化 + 每层独立索引 | 123 passed；ruff clean | 待提交 |
 
 ## 验证证据
 
-- `pytest tests/ -q`：119 passed（15 个测试模块）。
+- `pytest tests/ -q`：123 passed（15 个测试模块）。
 - `ruff check .` 与 `ruff format --check .`：通过。
 - 真实产物冒烟（复制主仓库 `data/` 到 worktree，只读）：33 chunks 且索引连续唯一；图谱 701 节点 / 642 边；社区 3 层（134/141/145）；本地查询返回 10 个 chunk，来源包含 `bm25` 与 `graph_local`。
 - CLI 冒烟：`info` 显示 500/100 分块配置；`ingest` 输出 schema 为 `content/metadata/chunk_index`，metadata 不再重复 `chunk_index`。

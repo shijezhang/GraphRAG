@@ -8,7 +8,7 @@ import pytest
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from src.config import GraphConfig, Settings, _resolve_env_vars
+from src.config import GraphConfig, GraphGlobalConfig, Settings, _resolve_env_vars
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "configs/default.yaml"
 
@@ -124,3 +124,14 @@ class TestGraphConfig:
     def test_max_community_levels_must_be_positive(self):
         with pytest.raises(ValidationError):
             GraphConfig(max_community_levels=0)
+
+
+class TestGraphGlobalConfig:
+    def test_prefilter_top_n_must_be_positive(self):
+        with pytest.raises(ValidationError):
+            GraphGlobalConfig(prefilter_top_n=0)
+
+    def test_relevance_threshold_must_be_a_probability(self):
+        for value in (-0.1, 1.1):
+            with pytest.raises(ValidationError):
+                GraphGlobalConfig(relevance_threshold=value)

@@ -179,6 +179,10 @@ graphrag build-communities
 | `retrieval.fusion.strategy` | `rrf` | 融合策略：`rrf` 或 `max_score` |
 | `retrieval.fusion.rrf_k` | `60` | RRF 常数，越大越不敏感于排名 |
 | `retrieval.fusion.top_k` | `10` | LOCAL 查询融合后返回的 chunk 数 |
+| `retrieval.graph_global.community_level` | `1` | 全局检索使用的社区层级 |
+| `retrieval.graph_global.top_k` | `5` | Reduce 阶段使用的社区数上限 |
+| `retrieval.graph_global.prefilter_top_n` | `60` | Map 前 BM25 预筛候选数 |
+| `retrieval.graph_global.relevance_threshold` | `0.2` | Map 结果相关性阈值 |
 | `retrieval.router.global_threshold` | `0.5` | 路由到 GLOBAL 的最低得分 |
 | `server.host` | `127.0.0.1` | Web UI 绑定地址 |
 | `server.port` | `7860` | Web UI 端口 |
@@ -221,7 +225,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 15 个测试模块，119 个测试用例
+│   ├── unit/                  # 15 个测试模块，123 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）

@@ -41,6 +41,8 @@ retrieval:
   graph_global:
     community_level: 1
     top_k: 5
+    prefilter_top_n: 60   # BM25 pre-filter candidates before the Map phase
+    relevance_threshold: 0.2  # Drop Map-phase communities below this relevance
   router:
     # Keywords that trigger GLOBAL routing (comprehensive/aggregate queries)
     # Extend this list for domain-specific terms (e.g., medical, legal)

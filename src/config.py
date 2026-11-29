@@ -79,6 +79,29 @@ class GraphLocalConfig(BaseModel):
 class GraphGlobalConfig(BaseModel):
     community_level: int = 1
     top_k: int = 5
+    prefilter_top_n: int = 60
+    relevance_threshold: float = 0.2
+
+    @field_validator("community_level")
+    @classmethod
+    def validate_community_level(cls, v: int) -> int:
+        if v < 0:
+            raise ValueError("retrieval.graph_global.community_level must be >= 0")
+        return v
+
+    @field_validator("top_k", "prefilter_top_n")
+    @classmethod
+    def validate_positive_ints(cls, v: int) -> int:
+        if v < 1:
+            raise ValueError("retrieval.graph_global top_k/prefilter_top_n must be >= 1")
+        return v
+
+    @field_validator("relevance_threshold")
+    @classmethod
+    def validate_relevance_threshold(cls, v: float) -> float:
+        if not 0.0 <= v <= 1.0:
+            raise ValueError("retrieval.graph_global.relevance_threshold must be in [0, 1]")
+        return v
 
 
 DEFAULT_GLOBAL_KEYWORDS: list[str] = [
