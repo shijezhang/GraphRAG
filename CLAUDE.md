@@ -75,12 +75,12 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 - `batch_chat` / `batch_chat_json` 按 `llm.concurrency` 并发，**失败项在结果列表对应位置返回 `None` 而不抛异常**，调用方必须处理。`chat_json` 对截断/带 Markdown 围栏的 LLM 输出有恢复逻辑（`_parse_json_response`）。
 - LLM 缓存是 opt-in：`create_llm_client` 默认无缓存；索引/eval 组合根显式传 `settings.paths.llm_cache_dir`，`ExpertAgent` 显式 `cache_dir=None`。缓存 key 为 `SHA-256(model|system|user)`，`chat_stream` 不缓存也不重试。
 - **Dense 检索默认关闭且不持久化**：`DenseRetriever.index()` 现场编码构建 FAISS 索引，`save/load` 存在但流水线和应用均未调用；只有显式 `index_from_files(..., use_dense=True)` 才启用。`faiss` / `sentence_transformers` 均为函数内延迟 import，未启用时不会加载。
-- 配置链路为 YAML → `Settings.from_yaml()` → `get_settings()`。`${ENV_VAR}` 仅在字符串值整体为占位符时替换（不支持行内插值），`.env` 在 `src.config` import 时由 `dotenv` 加载。代码内默认值必须与 `configs/default.yaml` 一致，`tests/unit/test_config.py::TestDefaultDrift` 会逐字段校验。
+- 配置链路为 YAML → `Settings.from_yaml()` → `get_settings()`。`${ENV_VAR}` 仅在字符串值整体为占位符时替换（不支持行内插值），`.env` 在 `src.config` import 时由 `dotenv` 加载。代码内默认值必须与 `configs/default.yaml` 一致，`tests/unit/test_config.py::TestDefaultDrift` 会逐字段校验；配置文件缺失会抛 `FileNotFoundError`，仓库 YAML 的未知 key 由 `test_yaml_has_no_unknown_keys` 守护。
 - 产物路径统一走 `settings.paths.*`；`ingest` 的 `source`/`output` 缺省也解析自 `paths.raw_data`/`paths.chunks_file`。LLM 缓存路径由组合根显式传入 `paths.llm_cache_dir`。
 
 ## 测试
 
-- 全部为离线单元测试（13 个模块、98 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
+- 全部为离线单元测试（13 个模块、111 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
 - `tests/unit/test_architecture.py` 用 AST 校验模块无环、分层方向与组合根隔离；新增跨层 import 会使 CI 失败（见 ADR-0001/ADR-0006）。
 - pytest 配置在 `pyproject.toml`：`testpaths=["tests"]`、`asyncio_mode="auto"`、`tests/*` 豁免 `SIM117`。
 - 测试依赖通过构造函数注入：`MockLLMClient` 从预置的 `responses` / `json_responses` 队列按调用顺序返回；`ExpertAgent` 可注入 `retriever`；构造 `Settings` 时用 `validate=False` 以跳过 API key 校验。

@@ -53,6 +53,7 @@ Foundation: src.config   src.utils
 | E10 | `DenseRetriever.save/load` 无调用方，README 却声称流水线产出 dense 索引 | 文档与实现不一致 | 待产品决策：接线或删除 | 待确认 |
 | E11 | `graph_global` 的 top_n=60、relevance>0.2 为硬编码 | 无法按语料调优 | 待决策是否提升为配置 | 待确认 |
 | E12 | `main.ingest --output` 默认值为字面量路径，绕过 `settings.paths` | 覆盖路径配置时行为不一致 | 默认改为 `settings.paths.chunks_file` | 已完成 |
+| E13 | 复审发现：eval GLOBAL 漏传缓存、AST 守卫可绕过、部分测试未验证目标行为、配置校验边缘 | 成本回归与“假绿”测试 | 注入缓存、增强导入解析/canary、spy 分辨率、补 NaN/inf/空社区校验 | 已完成 |
 
 ## 批次记录
 
@@ -68,7 +69,8 @@ Foundation: src.config   src.utils
 | B5 | 删除死代码与无用依赖 | 88 passed；ruff clean | `2a06dbf` |
 | B6 | AST 架构防回归测试（无环/分层/组合根隔离） | 91 passed；ruff clean | `9150572` |
 | B7 | Agent 轮次记账归一 + 可注入检索器 | 98 passed；ruff clean | `770a681` |
-| B8 | README/CLAUDE.md 同步 + 真实产物兼容性冒烟 | 98 passed；ruff clean；smoke OK | 待提交 |
+| B8 | README/CLAUDE.md 同步 + 真实产物兼容性冒烟 | 98 passed；ruff clean；smoke OK | `d807e61` |
+| B9 | 独立复审修复：eval 缓存、AST 守卫、测试有效性、配置校验 | 111 passed；ruff clean；smoke 待复跑 | 待提交 |
 
 ## 验证证据
 

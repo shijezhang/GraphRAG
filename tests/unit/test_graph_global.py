@@ -33,3 +33,10 @@ class TestChinesePrefilter:
 
         assert len(filtered) == 60
         assert any(community.id == 60 for community in filtered)
+
+
+class TestEmptyCommunities:
+    def test_search_without_communities_returns_message(self):
+        retriever = _retriever()
+
+        assert "没有可用的社区摘要" in retriever.search("任何问题")

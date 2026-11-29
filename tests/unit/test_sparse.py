@@ -31,6 +31,15 @@ class TestTokenize:
         assert "hello" in tokens
         assert "," not in tokens
 
+    def test_hyphenated_and_punctuated_english_is_normalized(self):
+        assert tokenize("Value-based investing, e.g. P/E ratios.") == [
+            "valuebased",
+            "investing",
+            "eg",
+            "pe",
+            "ratios",
+        ]
+
 
 class TestSparseRetriever:
     def test_raises_when_not_indexed(self):

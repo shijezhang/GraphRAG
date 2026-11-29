@@ -61,7 +61,6 @@ def build_graph(
     """从 chunks 中抽取实体/关系并构建知识图谱"""
     import logging
 
-    from src.document.chunker import Chunk
     from src.extraction.entity_extractor import EntityRelationExtractor
     from src.extraction.llm_client import create_llm_client
     from src.graph.builder import GraphBuilder

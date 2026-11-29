@@ -220,7 +220,7 @@ graphRAG/
 │   └── default.yaml
 ├── tests/
 │   ├── helpers.py             # MockLLMClient (LLMClientProtocol 兼容)
-│   ├── unit/                  # 13 个测试模块，98 个测试用例
+│   ├── unit/                  # 13 个测试模块，111 个测试用例
 │   └── integration/
 ├── eval/
 │   ├── run_eval.py            # 评测脚本（Keyword Coverage + LLM-as-Judge）

@@ -84,6 +84,9 @@ class GraphGlobalRetriever:
         return [c for i, c in enumerate(communities) if i in top_indices]
 
     def search(self, query: str, community_level: int | None = None) -> str:
+        if not self._communities:
+            return "没有可用的社区摘要来回答此问题。"
+
         level = community_level if community_level is not None else self.config.community_level
         if level >= len(self._communities):
             level = 0

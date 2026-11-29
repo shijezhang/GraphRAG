@@ -90,7 +90,7 @@ def run_evaluation():
     graph_local = GraphLocalRetriever(settings.retrieval.graph_local)
     graph_local.index(builder.graph, chunks)
 
-    graph_global = GraphGlobalRetriever(settings.retrieval.graph_global, settings.llm)
+    graph_global = GraphGlobalRetriever(settings.retrieval.graph_global, settings.llm, llm=llm)
     graph_global.load_communities(settings.paths.communities_file)
 
     results: list[EvalResult] = []

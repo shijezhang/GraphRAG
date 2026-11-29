@@ -2,10 +2,28 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
-from pydantic import ValidationError
+import yaml
+from pydantic import BaseModel, ValidationError
 
 from src.config import GraphConfig, Settings, _resolve_env_vars
+
+CONFIG_PATH = Path(__file__).resolve().parents[2] / "configs/default.yaml"
+
+
+def _unknown_keys(raw: dict, model: type[BaseModel], prefix: str = "") -> list[str]:
+    unknown = []
+    for key, value in raw.items():
+        field = model.model_fields.get(key)
+        if field is None:
+            unknown.append(f"{prefix}{key}")
+            continue
+        annotation = field.annotation
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel) and isinstance(value, dict):
+            unknown.extend(_unknown_keys(value, annotation, prefix + key + "."))
+    return unknown
 
 
 class TestResolveEnvVars:
@@ -44,8 +62,12 @@ class TestSettingsValidation:
     def test_from_yaml_validate_false_no_key_required(self, monkeypatch):
         monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
         # Should NOT raise even without an API key
-        s = Settings.from_yaml("configs/default.yaml", validate=False)
+        s = Settings.from_yaml(CONFIG_PATH, validate=False)
         assert s is not None
+
+    def test_missing_config_file_raises(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            Settings.from_yaml(tmp_path / "missing.yaml", validate=False)
 
     def test_secret_str_not_leaked_in_repr(self, monkeypatch):
         monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-very-secret")
@@ -74,14 +96,19 @@ class TestServerConfig:
 
 
 class TestDefaultDrift:
-    def test_yaml_matches_code_defaults(self, settings_no_validate):
+    def test_yaml_matches_code_defaults(self):
         """configs/default.yaml is the operational source; code defaults must match."""
-        code_defaults = Settings(llm={"api_key": "sk-test"})
-        yaml_data = settings_no_validate.model_dump()
+        yaml_settings = Settings.from_yaml(CONFIG_PATH, validate=False)
+        code_defaults = Settings.model_construct()
+        yaml_data = yaml_settings.model_dump()
         code_data = code_defaults.model_dump()
         yaml_data["llm"].pop("api_key")
         code_data["llm"].pop("api_key")
         assert yaml_data == code_data
+
+    def test_yaml_has_no_unknown_keys(self):
+        raw = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+        assert _unknown_keys(raw, Settings) == []
 
 
 class TestGraphConfig:
@@ -89,6 +116,11 @@ class TestGraphConfig:
         with pytest.raises(ValidationError):
             GraphConfig(resolutions=[])
 
-    def test_resolutions_must_be_positive(self):
+    def test_resolutions_must_be_finite_and_positive(self):
+        for value in (0.0, -1.0, float("nan"), float("inf")):
+            with pytest.raises(ValidationError):
+                GraphConfig(resolutions=[value])
+
+    def test_max_community_levels_must_be_positive(self):
         with pytest.raises(ValidationError):
-            GraphConfig(resolutions=[0.0, 1.0])
+            GraphConfig(max_community_levels=0)

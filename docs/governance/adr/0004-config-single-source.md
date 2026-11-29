@@ -18,9 +18,12 @@
    - 非空且全为正数由 `field_validator` 保证；
    - `CommunityDetector` 构造时接收该列表，默认值来自 `DEFAULT_GRAPH_RESOLUTIONS` 常量，避免第四份列表。
 4. `graphrag ingest` 的 `source` 参数变为可选，缺省使用 `settings.paths.raw_data`，使 `raw_data` 配置真正生效。
+5. `Settings.from_yaml` 在配置文件不存在时抛 `FileNotFoundError`，不再静默回落到代码默认值；显式配置路径拼错会立即暴露。
+6. `graph.resolutions` 必须是有限正数，`graph.max_community_levels` 必须 ≥ 1；`configs/default.yaml` 的未知 key 由测试 `test_yaml_has_no_unknown_keys` 守护（运行时仍按 Pydantic `extra="ignore"` 兼容旧配置）。
 
 ## 后果
 
 - 修改 YAML 中的分块、分辨率等默认值会直接改变运行时行为，并受漂移测试保护。
-- 旧配置中的 `graph.resolution` 会被 Pydantic 忽略（`extra` 默认值），不会报错，但也不再具有误导性的“可配置”假象。
+- 旧配置中的 `graph.resolution` 会被 Pydantic 忽略（`extra` 默认值）而不会报错，但仓库自带 YAML 若重新加入该 key，测试会失败并提示。
 - `paths.raw_data`、`paths.eval_data`、`paths.llm_cache_dir` 均已有真实调用方。
+- 缺失配置文件从“静默使用默认值”变为启动失败；这是有意的 fail-fast 行为。

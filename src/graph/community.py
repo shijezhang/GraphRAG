@@ -70,7 +70,7 @@ class CommunityDetector:
     ):
         self.algorithm = algorithm
         self.max_levels = max_levels
-        self.resolutions = list(resolutions or DEFAULT_GRAPH_RESOLUTIONS)
+        self.resolutions = list(DEFAULT_GRAPH_RESOLUTIONS) if resolutions is None else list(resolutions)
 
     def detect(self, graph: nx.Graph, resolutions: list[float] | None = None) -> list[list[Community]]:
         if graph.number_of_nodes() == 0:

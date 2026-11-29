@@ -63,5 +63,31 @@ class TestCommunityDetectorConfig:
         assert len(hierarchy) == 2
         assert [level[0].level for level in hierarchy] == [0, 1]
 
+    def test_configured_resolutions_are_passed_to_leiden(self, monkeypatch):
+        seen: list[float] = []
+
+        def fake_leiden(self, objective_function, resolution):
+            seen.append(resolution)
+            return [[0, 1, 2], [3, 4, 5]]
+
+        monkeypatch.setattr("igraph.Graph.community_leiden", fake_leiden)
+        graph = nx.Graph()
+        graph.add_edges_from([(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])
+
+        detector = CommunityDetector(max_levels=3, resolutions=[0.25, 1.5, 3.0, 9.0])
+        hierarchy = detector.detect(graph)
+
+        assert seen == [0.25, 1.5, 3.0]
+        assert len(hierarchy) == 3
+
+    def test_empty_resolutions_are_not_replaced_by_defaults(self):
+        graph = nx.Graph()
+        graph.add_edge(0, 1)
+
+        detector = CommunityDetector(resolutions=[])
+
+        assert detector.resolutions == []
+        assert detector.detect(graph) == []
+
     def test_empty_graph_returns_no_levels(self):
         assert CommunityDetector().detect(nx.Graph()) == []

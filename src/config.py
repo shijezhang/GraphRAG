@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 from pathlib import Path
 from typing import Literal
@@ -50,8 +51,15 @@ class GraphConfig(BaseModel):
     def validate_resolutions(cls, v: list[float]) -> list[float]:
         if not v:
             raise ValueError("graph.resolutions must contain at least one value")
-        if any(resolution <= 0 for resolution in v):
-            raise ValueError("graph.resolutions values must be positive")
+        if any(not math.isfinite(resolution) or resolution <= 0 for resolution in v):
+            raise ValueError("graph.resolutions values must be finite and positive")
+        return v
+
+    @field_validator("max_community_levels")
+    @classmethod
+    def validate_max_community_levels(cls, v: int) -> int:
+        if v < 1:
+            raise ValueError("graph.max_community_levels must be at least 1")
         return v
 
 
@@ -206,12 +214,12 @@ class Settings(BaseSettings):
     @classmethod
     def from_yaml(cls, path: str | Path = "configs/default.yaml", validate: bool = True) -> Settings:
         path = Path(path)
-        raw: dict = {}
-        if path.exists():
-            with open(path) as f:
-                raw = yaml.safe_load(f) or {}
-            # Resolve ${ENV_VAR} interpolation for any string value
-            raw = _resolve_env_vars(raw)
+        if not path.exists():
+            raise FileNotFoundError(f"Config file not found: {path}")
+        with open(path) as f:
+            raw: dict = yaml.safe_load(f) or {}
+        # Resolve ${ENV_VAR} interpolation for any string value
+        raw = _resolve_env_vars(raw)
         if not validate:
             # model_construct skips the top-level validate_api_key field_validator.
             # Nested models use normal __init__ so type coercion (e.g. str→Path) works.
