@@ -49,7 +49,7 @@ Foundation: src.config   src.utils
 | E6 | `sparse._tokenize` 与 `graph_global` 的 `.split()` 是两套分词；后者对中文整体成一个 token | GLOBAL 的 BM25 预筛在中文上近乎失效 | 提取共享 CJK tokenizer | 已完成 |
 | E7 | 死代码：`ENTITY_MERGE_*`、`GraphBuilder._entity_registry`、空的 `src/evaluation/`、未使用的 `tiktoken` 依赖 | 误导后续开发与安装成本 | 删除（QueryRouter LLM 模式另议） | 已完成 |
 | E8 | 没有可执行的依赖方向/无环约束 | 后续开发可重新引入跨层依赖或环 | AST 架构测试纳入 CI | 已完成 |
-| E9 | `ExpertAgent.chat`/`chat_stream` 重复历史记账；`app.py` 用替换全局 history 的方式规避并发 | 行为一致性差，并发语义脆弱 | 提取统一记账路径；并发模型另议 | 待办 |
+| E9 | `ExpertAgent.chat`/`chat_stream` 重复历史记账；`app.py` 用替换全局 history 的方式规避并发 | 行为一致性差，并发语义脆弱 | 提取统一记账路径；并发模型另议 | 记账归一已完成；UI 并发模型待决策 |
 | E10 | `DenseRetriever.save/load` 无调用方，README 却声称流水线产出 dense 索引 | 文档与实现不一致 | 待产品决策：接线或删除 | 待确认 |
 | E11 | `graph_global` 的 top_n=60、relevance>0.2 为硬编码 | 无法按语料调优 | 待决策是否提升为配置 | 待确认 |
 | E12 | `main.ingest --output` 默认值为字面量路径，绕过 `settings.paths` | 覆盖路径配置时行为不一致 | 默认改为 `settings.paths.chunks_file` | 已完成 |
@@ -66,4 +66,5 @@ Foundation: src.config   src.utils
 | B3 | 配置默认值对齐、分辨率配置化、ingest 使用 raw_data | 87 passed；ruff clean | `4cd288a` |
 | B4 | 共享 CJK tokenizer，修复 GLOBAL 中文预筛 | 88 passed；ruff clean | `e195be5` |
 | B5 | 删除死代码与无用依赖 | 88 passed；ruff clean | `2a06dbf` |
-| B6 | AST 架构防回归测试（无环/分层/组合根隔离） | 91 passed；ruff clean | 待提交 |
+| B6 | AST 架构防回归测试（无环/分层/组合根隔离） | 91 passed；ruff clean | `9150572` |
+| B7 | Agent 轮次记账归一 + 可注入检索器 | 98 passed；ruff clean | 待提交 |

@@ -17,7 +17,7 @@
 | T4 | 共享 CJK tokenizer | P0 | BM25 与 GLOBAL 预筛使用同一 tokenizer；中文预筛有测试 | 已完成 |
 | T5 | 删除死代码与无用依赖 | P1 | 删除项无引用；测试/lint 通过；文档同步 | 已完成 |
 | T6 | 架构防回归测试 | P1 | AST 测试校验无环与分层；CI 自动执行 | 已完成 |
-| T7 | Agent 记账路径归一 | P2 | `chat`/`chat_stream` 共用历史与元数据记账；新增单元测试 | 待办 |
+| T7 | Agent 记账路径归一 | P2 | `chat`/`chat_stream` 共用历史与元数据记账；新增单元测试 | 已完成 |
 | T8 | 评测脚本去硬编码 | P1 | `eval/run_eval.py` 使用 `settings.paths.*`；默认行为不变 | 已完成 |
 
 ## 待确认（需要产品/架构决策）
@@ -28,6 +28,7 @@
 | D2 | `QueryRouter` 的 LLM 路由模式是否保留 | 删除（无入口可达）/ 增加配置开关并接线 | 删除减少代码；保留需要新增配置与测试 |
 | D3 | Dense 索引是否持久化 | 删除 `save/load` 与 README 声明 / 接入流水线产出 `dense.index` | 删除最简；接线是功能扩展 |
 | D4 | `graph_global.search(community_level=...)` 与预筛索引层级不一致 | 保持调用约定 / 按请求层级重建索引 | 当前无调用方传入覆盖值 |
+| D5 | `app.py` 的全局 Agent + 每请求 history 快照 | 保持现状 / 按会话维护 history / 每请求独立 Agent | 影响多用户并发语义与内存占用 |
 
 ## 约束
 
