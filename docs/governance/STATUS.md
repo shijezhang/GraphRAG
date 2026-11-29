@@ -46,7 +46,7 @@ Foundation: src.config   src.utils
 | E3 | community JSON 结构在 `main._save_communities` 与 `graph_global.load_communities` 重复 | 同上 | `Community` 序列化 + 模块级 save/load | 已完成 |
 | E4 | 产物路径字面量散落在 config、llm_client、main、hybrid、eval | 覆盖 `paths.*` 后部分组件仍读写默认路径 | 组合根注入 `settings.paths.*` | Python 侧已完成；shell 脚本待评估 |
 | E5 | 代码默认值与 `configs/default.yaml` 漂移（chunking 1000/200 vs 500/100）；`graph.resolution` 从未被读取；`llm_cache_dir` 未使用 | 配置不是唯一事实来源 | 对齐默认值、删除失效字段、增加漂移测试 | 已完成 |
-| E6 | `sparse._tokenize` 与 `graph_global` 的 `.split()` 是两套分词；后者对中文整体成一个 token | GLOBAL 的 BM25 预筛在中文上近乎失效 | 提取共享 CJK tokenizer | 待办 |
+| E6 | `sparse._tokenize` 与 `graph_global` 的 `.split()` 是两套分词；后者对中文整体成一个 token | GLOBAL 的 BM25 预筛在中文上近乎失效 | 提取共享 CJK tokenizer | 已完成 |
 | E7 | 死代码：`ENTITY_MERGE_*`、`GraphBuilder._entity_registry`、空的 `src/evaluation/`、未使用的 `tiktoken` 依赖 | 误导后续开发与安装成本 | 删除（QueryRouter LLM 模式另议） | 待办 |
 | E8 | 没有可执行的依赖方向/无环约束 | 后续开发可重新引入跨层依赖或环 | AST 架构测试纳入 CI | 待办 |
 | E9 | `ExpertAgent.chat`/`chat_stream` 重复历史记账；`app.py` 用替换全局 history 的方式规避并发 | 行为一致性差，并发语义脆弱 | 提取统一记账路径；并发模型另议 | 待办 |
@@ -63,4 +63,5 @@ Foundation: src.config   src.utils
 | B0 | 治理基线、架构地图、任务池、CLAUDE.md | 文档审阅 | `2933abd` |
 | B1 | chunk 身份归一 + 序列化唯一实现 | 78 passed；ruff clean | `6f0d2de` |
 | B2 | community 序列化唯一实现 + 路径/缓存所有权收口 | 82 passed；ruff clean | `1bc9ab8` |
-| B3 | 配置默认值对齐、分辨率配置化、ingest 使用 raw_data | 87 passed；ruff clean | 待提交 |
+| B3 | 配置默认值对齐、分辨率配置化、ingest 使用 raw_data | 87 passed；ruff clean | `4cd288a` |
+| B4 | 共享 CJK tokenizer，修复 GLOBAL 中文预筛 | 88 passed；ruff clean | 待提交 |

@@ -9,6 +9,7 @@ from rank_bm25 import BM25Okapi
 from src.config import GraphGlobalConfig, LLMConfig
 from src.extraction.llm_client import LLMClientProtocol, create_llm_client
 from src.graph.community import Community, load_community_hierarchy
+from src.retrieval.tokenization import tokenize
 
 logger = logging.getLogger(__name__)
 
@@ -70,15 +71,13 @@ class GraphGlobalRetriever:
             return
         level = min(self.config.community_level, len(self._communities) - 1)
         self._bm25_communities = self._communities[level]
-        corpus = [
-            (c.title + " " + c.summary + " " + " ".join(c.key_findings)).lower().split() for c in self._bm25_communities
-        ]
+        corpus = [tokenize(c.title + " " + c.summary + " " + " ".join(c.key_findings)) for c in self._bm25_communities]
         self._bm25_index = BM25Okapi(corpus)
 
     def _prefilter_communities(self, query: str, communities: list[Community], top_n: int = 60) -> list[Community]:
         if self._bm25_index is None or len(communities) <= top_n:
             return communities
-        tokens = query.lower().split()
+        tokens = tokenize(query)
         scores = self._bm25_index.get_scores(tokens)
         indexed = sorted(enumerate(scores), key=lambda x: x[1], reverse=True)
         top_indices = {i for i, _ in indexed[:top_n]}

@@ -5,28 +5,29 @@ from __future__ import annotations
 import pytest
 
 from src.config import SparseRetrievalConfig
-from src.retrieval.sparse import SparseRetriever, _tokenize
+from src.retrieval.sparse import SparseRetriever
+from src.retrieval.tokenization import tokenize
 
 
 class TestTokenize:
     def test_english_lowercased(self):
-        tokens = _tokenize("Hello World")
+        tokens = tokenize("Hello World")
         assert "hello" in tokens
         assert "world" in tokens
 
     def test_chinese_chars_individual(self):
-        tokens = _tokenize("中文")
+        tokens = tokenize("中文")
         assert "中" in tokens
         assert "文" in tokens
 
     def test_mixed_text(self):
-        tokens = _tokenize("Apple 苹果")
+        tokens = tokenize("Apple 苹果")
         assert "apple" in tokens
         assert "苹" in tokens
         assert "果" in tokens
 
     def test_punctuation_stripped(self):
-        tokens = _tokenize("hello, world!")
+        tokens = tokenize("hello, world!")
         assert "hello" in tokens
         assert "," not in tokens
 
