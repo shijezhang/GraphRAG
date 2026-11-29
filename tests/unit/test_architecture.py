@@ -51,7 +51,11 @@ def _import_base(current_module: str, is_package: bool, node: ast.ImportFrom) ->
 
 
 def _import_targets(source: str, current_module: str, is_package: bool, known: set[str]) -> set[str]:
-    """Resolve absolute, package-level, and relative imports to known module names."""
+    """Resolve absolute, package-level, and relative imports to known module names.
+
+    A package importing its own members (``from . import chunker``) is a
+    re-export, not a dependency edge, so self-targets are dropped.
+    """
     tree = ast.parse(source)
     targets: set[str] = set()
     for node in ast.walk(tree):
@@ -61,13 +65,30 @@ def _import_targets(source: str, current_module: str, is_package: bool, known: s
                     targets.add(alias.name)
         elif isinstance(node, ast.ImportFrom):
             base = _import_base(current_module, is_package, node)
-            if base in known:
+            # `from . import sibling` imports a name from the containing
+            # package; only the sibling submodule is a real dependency edge.
+            # Adding the package itself creates parent->child->parent false
+            # cycles for a common re-export pattern.
+            if base in known and not (node.level and node.module is None):
                 targets.add(base)
             for alias in node.names:
                 candidate = f"{base}.{alias.name}" if base else alias.name
                 if candidate in known:
                     targets.add(candidate)
+    targets.discard(current_module)
     return targets
+
+
+def _raw_import_names(path: Path) -> set[str]:
+    """Absolute top-level module names imported by a file (entrypoint guard)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            names.add(node.module)
+    return names
 
 
 def _internal_edges() -> dict[str, set[str]]:
@@ -140,6 +161,28 @@ class TestDependencyGraph:
         assert len(edges) >= 20
         assert sum(len(targets) for targets in edges.values()) >= 30
 
+    def test_no_self_edges(self):
+        edges = _internal_edges()
+        assert all(target != source for source, targets in edges.items() for target in targets)
+
+    def test_every_top_level_package_has_a_registered_layer(self):
+        unknown = sorted(
+            {
+                module.split(".")[1]
+                for module in _internal_edges()
+                if module not in {"src", "src.main"} and _layer(module) is None
+            }
+        )
+        assert unknown == [], f"register new packages in LAYERS/ADR-0006: {unknown}"
+
+    def test_src_does_not_import_repo_entrypoints(self):
+        violations = []
+        for path in SRC_ROOT.rglob("*.py"):
+            for name in _raw_import_names(path):
+                if name.split(".")[0] in {"app", "eval"}:
+                    violations.append(f"{path.relative_to(REPO_ROOT)} -> {name}")
+        assert violations == [], f"src modules import repo entrypoints: {sorted(violations)}"
+
 
 class TestScannerCanaries:
     def test_resolves_absolute_package_and_module_imports(self):
@@ -173,7 +216,6 @@ from ..retrieval import tokenize
             "src.retrieval.tokenize",
         }
         expected = {
-            "src.document",
             "src.document.sibling",
             "src.document.loader",
             "src.retrieval",
@@ -183,8 +225,29 @@ from ..retrieval import tokenize
 
     def test_resolves_relative_imports_from_package_init(self):
         source = "from . import loader\nfrom .chunker import Chunk"
-        known = {"src.document.loader", "src.document.chunker"}
-        assert _import_targets(source, "src.document", True, known) == known
+        known = {"src.document", "src.document.loader", "src.document.chunker"}
+        # The package re-export of itself is not a dependency edge.
+        assert _import_targets(source, "src.document", True, known) == {
+            "src.document.loader",
+            "src.document.chunker",
+        }
+
+    def test_package_reexport_does_not_create_a_cycle(self):
+        sources = {
+            "src.document": ("from . import chunker", True),
+            "src.document.chunker": ("from . import loader", False),
+            "src.document.loader": ("", False),
+        }
+        known = set(sources)
+        edges = {
+            module: _import_targets(source, module, is_package, known)
+            for module, (source, is_package) in sources.items()
+        }
+        assert edges["src.document"] == {"src.document.chunker"}
+        # Without dropping the implicit parent-package base edge, this would
+        # also contain "src.document" and form document -> chunker -> document.
+        assert edges["src.document.chunker"] == {"src.document.loader"}
+        assert _find_cycles(edges) == []
 
     def test_detects_synthetic_layer_violation(self):
         edges = {"src.config": {"src.retrieval.hybrid"}}

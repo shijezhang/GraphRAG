@@ -80,8 +80,8 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 
 ## 测试
 
-- 全部为离线单元测试（15 个模块、115 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
-- `tests/unit/test_architecture.py` 用 AST 校验模块无环、分层方向与组合根隔离；新增跨层 import 会使 CI 失败（见 ADR-0001/ADR-0006）。
+- 全部为离线单元测试（15 个模块、119 个用例），`tests/integration/` 目前只有 `__init__.py`。测试不发起网络请求，也不构建真实索引。
+- `tests/unit/test_architecture.py` 用 AST 校验模块无环、分层方向、顶层包登记与组合根隔离；合法的包内 re-export 不会误报；新增跨层 import 会使 CI 失败（见 ADR-0001/ADR-0006）。
 - pytest 配置在 `pyproject.toml`：`testpaths=["tests"]`、`asyncio_mode="auto"`、`tests/*` 豁免 `SIM117`。
 - 测试依赖通过构造函数注入：`MockLLMClient` 从预置的 `responses` / `json_responses` 队列按调用顺序返回；`ExpertAgent` 可注入 `retriever`；构造 `Settings` 时用 `validate=False` 以跳过 API key 校验。
 

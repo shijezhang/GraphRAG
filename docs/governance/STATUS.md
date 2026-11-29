@@ -55,6 +55,7 @@ Foundation: src.config   src.utils
 | E12 | `main.ingest --output` 默认值为字面量路径，绕过 `settings.paths` | 覆盖路径配置时行为不一致 | 默认改为 `settings.paths.chunks_file` | 已完成 |
 | E13 | 复审发现：eval GLOBAL 漏传缓存、AST 守卫可绕过、部分测试未验证目标行为、配置校验边缘 | 成本回归与“假绿”测试 | 注入缓存、增强导入解析/canary、spy 分辨率、补 NaN/inf/空社区校验 | 已完成 |
 | E14 | LOCAL 最终 top-k 借用 `dense.top_k` | 调整 dense 参数会意外改变本地结果数 | 新增 `retrieval.fusion.top_k` | 已完成 |
+| E15 | 复核发现：AST 守卫把包内 re-export 误判为自环；新顶层包/组合根 import 未覆盖 | 合法包结构被阻塞，守卫存在绕过面 | 过滤自环与隐式父包边、分层登记、禁止 src 导入 app/eval | 已完成 |
 
 ## 批次记录
 
@@ -73,10 +74,11 @@ Foundation: src.config   src.utils
 | B8 | README/CLAUDE.md 同步 + 真实产物兼容性冒烟 | 98 passed；ruff clean；smoke OK | `d807e61` |
 | B9 | 独立复审修复：eval 缓存、AST 守卫、测试有效性、配置校验 | 111 passed；ruff clean；smoke OK | `5a429be` |
 | B10 | 融合 top-k 归属修正 + GraphLocal 行为基线 | 115 passed；ruff clean；smoke OK | `6da8e74` |
+| B11 | 复核修复：AST 自环假阳性 + 守卫边界补强 | 119 passed；ruff clean | 待提交 |
 
 ## 验证证据
 
-- `pytest tests/ -q`：115 passed（15 个测试模块）。
+- `pytest tests/ -q`：119 passed（15 个测试模块）。
 - `ruff check .` 与 `ruff format --check .`：通过。
 - 真实产物冒烟（复制主仓库 `data/` 到 worktree，只读）：33 chunks 且索引连续唯一；图谱 701 节点 / 642 边；社区 3 层（134/141/145）；本地查询返回 10 个 chunk，来源包含 `bm25` 与 `graph_local`。
 - CLI 冒烟：`info` 显示 500/100 分块配置；`ingest` 输出 schema 为 `content/metadata/chunk_index`，metadata 不再重复 `chunk_index`。
