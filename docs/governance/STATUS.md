@@ -1,0 +1,63 @@
+# 架构治理状态
+
+本文件是架构降熵工作的唯一进度来源。原则：Single Source of Truth、Canonical Implementation、Deep Modules、高内聚低耦合、Locality of Change、Deletion over Accumulation、Enforceable Architecture。
+
+## 基线
+
+| 项目 | 值 |
+|---|---|
+| 基线提交 | `ec25959` |
+| 分支 | `worktree-arch-governance` |
+| 测试 | 75 passed（`pytest tests/ -q`） |
+| Lint | `ruff check .` 通过，`ruff format --check .` 通过 |
+| Python | CI 覆盖 3.10 / 3.11；本地验证使用 3.12 venv |
+| 数据产物 | `data/` 被 Git 忽略，需本地构建；worktree 中默认没有真实产物 |
+
+## 架构地图
+
+依赖方向自上而下，不允许反向依赖；组合根（`src/main.py`、`app.py`、`eval/run_eval.py`）可以依赖任意层。
+
+```
+组合根:      src/main.py (Typer CLI)   app.py (Gradio)   eval/run_eval.py
+                │                        │                  │
+Agent:      src.agent.agent  ── config, extraction, retrieval
+                │
+Retrieval:  src.retrieval.{hybrid, router, sparse, dense, graph_local, graph_global, fusion}
+                │        └── config, document, extraction, graph, utils
+Graph:      src.graph.{builder, community, summarizer}
+                │        └── config, extraction, document, utils
+Extraction: src.extraction.{llm_client, entity_extractor, prompts}
+                │        └── config, document
+Document:   src.document.{loader, chunker}
+                │        └── config
+Foundation: src.config   src.utils
+```
+
+- 依赖图无环（AST 扫描确认）。
+- 跨层通信只通过 `Settings`、`LLMClientProtocol` 与磁盘产物契约。
+- 离线索引与在线查询通过三个 JSON 产物解耦：`chunks.json`、`knowledge_graph.json`、`communities.json`。
+
+## 架构熵清单
+
+| ID | 问题 | 影响 | 处置 | 状态 |
+|---|---|---|---|---|
+| E1 | `Chunk.chunk_index` 在每个文档内从 0 重置，但 `fusion` 以它作为跨来源的 chunk 身份 | 多文档语料中不同 chunk 被错误合并，分数与来源归属错乱 | 统一为语料级顺序下标 | 待办 |
+| E2 | chunk JSON 结构在 `main.ingest`、`dense.save`、测试中重复手写 | 改字段需同步多处，易漂移 | `Chunk.to_dict/from_dict/save_to_json` | 待办 |
+| E3 | community JSON 结构在 `main._save_communities` 与 `graph_global.load_communities` 重复 | 同上 | `Community` 序列化 + 模块级 save/load | 待办 |
+| E4 | 产物路径字面量散落在 config、llm_client、main、hybrid、eval | 覆盖 `paths.*` 后部分组件仍读写默认路径 | 组合根注入 `settings.paths.*` | 待办 |
+| E5 | 代码默认值与 `configs/default.yaml` 漂移（chunking 1000/200 vs 500/100）；`graph.resolution` 从未被读取；`llm_cache_dir` 未使用 | 配置不是唯一事实来源 | 对齐默认值、删除失效字段、增加漂移测试 | 待办 |
+| E6 | `sparse._tokenize` 与 `graph_global` 的 `.split()` 是两套分词；后者对中文整体成一个 token | GLOBAL 的 BM25 预筛在中文上近乎失效 | 提取共享 CJK tokenizer | 待办 |
+| E7 | 死代码：`ENTITY_MERGE_*`、`GraphBuilder._entity_registry`、空的 `src/evaluation/`、未使用的 `tiktoken` 依赖 | 误导后续开发与安装成本 | 删除（QueryRouter LLM 模式另议） | 待办 |
+| E8 | 没有可执行的依赖方向/无环约束 | 后续开发可重新引入跨层依赖或环 | AST 架构测试纳入 CI | 待办 |
+| E9 | `ExpertAgent.chat`/`chat_stream` 重复历史记账；`app.py` 用替换全局 history 的方式规避并发 | 行为一致性差，并发语义脆弱 | 提取统一记账路径；并发模型另议 | 待办 |
+| E10 | `DenseRetriever.save/load` 无调用方，README 却声称流水线产出 dense 索引 | 文档与实现不一致 | 待产品决策：接线或删除 | 待确认 |
+| E11 | `graph_global` 的 top_n=60、relevance>0.2 为硬编码 | 无法按语料调优 | 待决策是否提升为配置 | 待确认 |
+| E12 | `main.ingest --output` 默认值为字面量路径，绕过 `settings.paths` | 覆盖路径配置时行为不一致 | 默认改为 `settings.paths.chunks_file` | 待办 |
+
+## 批次记录
+
+每批必须：行为基线 → 迁移全部调用方 → 删除旧实现 → 测试/lint → 独立复审 → 提交。
+
+| 批次 | 范围 | 验证 | 提交 |
+|---|---|---|---|
+| B0 | 治理基线、架构地图、任务池、CLAUDE.md | 文档审阅 | 待提交 |
