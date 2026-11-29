@@ -81,7 +81,7 @@ Foundation: src.config   src.utils
 | B14 | D2：LLM 路由模式配置接线 | 127 passed；ruff clean | `b117c90` |
 | B15 | D3：Dense 索引持久化 + build-dense/--with-dense | 132 passed；ruff clean | `015d03f` |
 | B16 | D5：Gradio 按会话隔离历史 + Agent 外部 history | 136 passed；ruff clean；smoke OK | `7615d0d` |
-| B17 | 复审修复：Dense 完整性/测试假绿/路由回退/负 level/空 chunks/dense 接线 | 147 passed；ruff clean；smoke OK | 待提交 |
+| B17 | 复审修复：Dense 完整性/测试假绿/路由回退/负 level/空 chunks/dense 接线 | 147 passed；ruff clean；smoke OK | `4d93984` |
 
 ## 验证证据
 
