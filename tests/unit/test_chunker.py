@@ -127,7 +127,5 @@ class TestRecursiveChunker:
         overlap = chunker._get_overlap(cjk_text)
         assert overlap != ""
         # Overlap token count must not exceed the budget significantly
-        from src.document.chunker import _estimate_tokens
-
         tokens = _estimate_tokens(overlap)
         assert tokens <= config.chunk_overlap + 2  # +2 for per-char rounding

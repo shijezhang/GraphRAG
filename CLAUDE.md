@@ -55,7 +55,7 @@ python eval/run_eval.py                        # 评测，需已有 data/ 产物
 
 ### 离线索引
 
-- `ingest` 支持 `.txt` / `.md` / `.markdown` / `.pdf`（PDF 按页拆成独立 `Document`）。分块 token 数由 `document/chunker.py::_estimate_tokens` 启发式估算（中文 1.5 字符/token、其他 4 字符/token），**并未使用 tiktoken**（依赖虽在 `requirements.txt` 中声明但全仓未 import）。CJK 无空格文本的重叠区按字符回溯，勿改回 `text.split()`。
+- `ingest` 支持 `.txt` / `.md` / `.markdown` / `.pdf`（PDF 按页拆成独立 `Document`）。分块 token 数由 `document/chunker.py::_estimate_tokens` 启发式估算（中文 1.5 字符/token、其他 4 字符/token），不依赖 tokenizer 库。CJK 无空格文本的重叠区按字符回溯，勿改回 `text.split()`。
 - `build-graph` 对每个 chunk 并发调用 LLM 抽取实体/关系；单个 chunk 失败只跳过并记日志，不中断批次。`GraphBuilder` 用 `SequenceMatcher` 字符串相似度（阈值 0.85 硬编码）做实体去重：节点 key 为 `entity.name.lower().strip()`，引用不存在实体的关系会创建 `type="OTHER"` 占位节点。
 - `build-communities` 在多个 resolution `[0.5, 1.0, 2.0, 4.0][:max_levels]` 上分别独立运行 Leiden（或 Louvain），**每个 level 是独立划分，并非逐层细分的嵌套层级**。摘要失败会降级为占位摘要，不阻断流程。
 

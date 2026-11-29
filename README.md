@@ -17,7 +17,7 @@
     │
     ▼
 RecursiveChunker
-  tiktoken 令牌计数，支持 CJK 字符级 overlap
+  字符类型启发式估算 token 数，支持 CJK 字符级 overlap
     │
     ▼
 EntityRelationExtractor                    LLM 并发抽取 (ThreadPoolExecutor, concurrency=8)
@@ -193,7 +193,7 @@ graphRAG/
 ├── src/
 │   ├── document/
 │   │   ├── loader.py          # PDF / TXT / MD 文档加载
-│   │   └── chunker.py         # RecursiveChunker，tiktoken 令牌计数，CJK overlap
+│   │   └── chunker.py         # RecursiveChunker，启发式 token 估算，CJK overlap
 │   ├── extraction/
 │   │   ├── llm_client.py      # LLMClientProtocol, LLMClient, LLMStats, create_llm_client()
 │   │   ├── entity_extractor.py
