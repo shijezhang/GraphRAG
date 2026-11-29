@@ -72,7 +72,7 @@ Foundation: src.config   src.utils
 | B7 | Agent 轮次记账归一 + 可注入检索器 | 98 passed；ruff clean | `770a681` |
 | B8 | README/CLAUDE.md 同步 + 真实产物兼容性冒烟 | 98 passed；ruff clean；smoke OK | `d807e61` |
 | B9 | 独立复审修复：eval 缓存、AST 守卫、测试有效性、配置校验 | 111 passed；ruff clean；smoke OK | `5a429be` |
-| B10 | 融合 top-k 归属修正 + GraphLocal 行为基线 | 115 passed；ruff clean；smoke OK | 待提交 |
+| B10 | 融合 top-k 归属修正 + GraphLocal 行为基线 | 115 passed；ruff clean；smoke OK | `6da8e74` |
 
 ## 验证证据
 
