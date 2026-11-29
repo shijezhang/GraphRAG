@@ -26,4 +26,4 @@
 
 - 覆盖 `paths.*` 后，Python 侧的索引读取/写入与缓存位置保持一致。
 - 库对象不再隐式创建文件；缓存策略由组合根决定，便于测试与多进程部署。
-- `scripts/build_pipeline.sh` 仍保留其 shell 默认值与最终产物提示；它不解析 YAML，属于工具脚本的已知边界，后续可改为调用 `graphrag info` 输出。
+- `scripts/build_pipeline.sh` 默认不再硬编码源目录或产物路径：未传 `--source` 时由 `ingest` 解析 `paths.raw_data`，结束时只提示配置键名；`--source` 显式覆盖仍然可用。

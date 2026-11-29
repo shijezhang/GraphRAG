@@ -5,14 +5,14 @@ set -euo pipefail
 # Usage: bash scripts/build_pipeline.sh [options]
 #
 # Options:
-#   --source DIR          Document source directory (default: data/raw)
+#   --source DIR          Document source directory (default: paths.raw_data from config)
 #   --config FILE         Config file path (default: configs/default.yaml)
 #   --skip-ingest         Skip document ingestion step
 #   --skip-graph          Skip knowledge graph build step
 #   --skip-communities    Skip community detection & summarization step
 #   -h, --help            Show this help message
 
-SOURCE="data/raw"
+SOURCE=""
 CONFIG="configs/default.yaml"
 SKIP_INGEST=false
 SKIP_GRAPH=false
@@ -40,7 +40,7 @@ PIPELINE_START=$(date +%s)
 echo "========================================"
 echo "  GraphRAG V2 — Knowledge Base Pipeline"
 echo "========================================"
-echo "  Source  : $SOURCE"
+echo "  Source  : ${SOURCE:-<config paths.raw_data>}"
 echo "  Config  : $CONFIG"
 echo "  Skip    : ingest=$SKIP_INGEST  graph=$SKIP_GRAPH  communities=$SKIP_COMMUNITIES"
 echo "========================================"
@@ -50,7 +50,11 @@ echo ""
 if [ "$SKIP_INGEST" = false ]; then
     echo ">>> Step 1/3: Ingesting documents..."
     T0=$(date +%s)
-    python3 -m src.main ingest "$SOURCE" --config "$CONFIG"
+    if [ -n "$SOURCE" ]; then
+        python3 -m src.main ingest "$SOURCE" --config "$CONFIG"
+    else
+        python3 -m src.main ingest --config "$CONFIG"
+    fi
     T1=$(date +%s)
     echo "    Done in $((T1 - T0))s"
     echo ""
@@ -88,8 +92,6 @@ fi
 PIPELINE_END=$(date +%s)
 echo "========================================"
 echo "  Pipeline complete in $((PIPELINE_END - PIPELINE_START))s"
-echo "  Artifacts:"
-echo "    data/processed/chunks.json"
-echo "    data/graphs/knowledge_graph.json"
-echo "    data/graphs/communities.json"
+echo "  Artifacts: paths.chunks_file / paths.graph_file / paths.communities_file"
+echo "  (resolved from $CONFIG)"
 echo "========================================"

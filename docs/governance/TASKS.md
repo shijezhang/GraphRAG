@@ -19,7 +19,7 @@
 | T6 | 架构防回归测试 | P1 | AST 测试校验无环与分层；CI 自动执行 | 已完成 |
 | T7 | Agent 记账路径归一 | P2 | `chat`/`chat_stream` 共用历史与元数据记账；新增单元测试 | 已完成 |
 | T8 | 评测脚本去硬编码 | P1 | `eval/run_eval.py` 使用 `settings.paths.*`；默认行为不变 | 已完成 |
-| T9 | shell 脚本路径提示与配置读取 | P3 | `build_pipeline.sh` 不重复硬编码产物路径/默认源 | 待办（低优先级） |
+| T9 | shell 脚本路径提示与配置读取 | P3 | `build_pipeline.sh` 不重复硬编码产物路径/默认源 | 已完成 |
 | T10 | 独立复审发现修复 | P0 | eval 缓存注入、AST 守卫健壮性、测试有效性、配置校验 | 已完成 |
 | T11 | 融合 top-k 归属修正 | P1 | `retrieval.fusion.top_k`；默认行为不变；回归测试 | 已完成 |
 | T12 | GraphLocal 行为基线 | P2 | 节点/边/邻居 chunk 收集、JSON 字符串兼容、无匹配 | 已完成 |

@@ -44,7 +44,7 @@ Foundation: src.config   src.utils
 | E1 | `Chunk.chunk_index` 在每个文档内从 0 重置，但 `fusion` 以它作为跨来源的 chunk 身份 | 多文档语料中不同 chunk 被错误合并，分数与来源归属错乱 | 统一为语料级顺序下标 | 已完成 |
 | E2 | chunk JSON 结构在 `main.ingest`、`dense.save`、测试中重复手写 | 改字段需同步多处，易漂移 | `Chunk.to_dict/from_dict/save_to_json` | 已完成 |
 | E3 | community JSON 结构在 `main._save_communities` 与 `graph_global.load_communities` 重复 | 同上 | `Community` 序列化 + 模块级 save/load | 已完成 |
-| E4 | 产物路径字面量散落在 config、llm_client、main、hybrid、eval | 覆盖 `paths.*` 后部分组件仍读写默认路径 | 组合根注入 `settings.paths.*` | Python 侧已完成；shell 脚本待评估 |
+| E4 | 产物路径字面量散落在 config、llm_client、main、hybrid、eval | 覆盖 `paths.*` 后部分组件仍读写默认路径 | 组合根注入 `settings.paths.*` | 已完成（含 pipeline 脚本） |
 | E5 | 代码默认值与 `configs/default.yaml` 漂移（chunking 1000/200 vs 500/100）；`graph.resolution` 从未被读取；`llm_cache_dir` 未使用 | 配置不是唯一事实来源 | 对齐默认值、删除失效字段、增加漂移测试 | 已完成 |
 | E6 | `sparse._tokenize` 与 `graph_global` 的 `.split()` 是两套分词；后者对中文整体成一个 token | GLOBAL 的 BM25 预筛在中文上近乎失效 | 提取共享 CJK tokenizer | 已完成 |
 | E7 | 死代码：`ENTITY_MERGE_*`、`GraphBuilder._entity_registry`、空的 `src/evaluation/`、未使用的 `tiktoken` 依赖 | 误导后续开发与安装成本 | 删除（QueryRouter LLM 模式另议） | 已完成 |
@@ -75,6 +75,7 @@ Foundation: src.config   src.utils
 | B9 | 独立复审修复：eval 缓存、AST 守卫、测试有效性、配置校验 | 111 passed；ruff clean；smoke OK | `5a429be` |
 | B10 | 融合 top-k 归属修正 + GraphLocal 行为基线 | 115 passed；ruff clean；smoke OK | `6da8e74` |
 | B11 | 复核修复：AST 自环假阳性 + 守卫边界补强 | 119 passed；ruff clean；smoke OK | `ff66f5b` |
+| B12 | pipeline 脚本去掉默认源/产物路径字面量 | `bash -n`、`--help`、dry run 通过；119 passed | 待提交 |
 
 ## 验证证据
 
